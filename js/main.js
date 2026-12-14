@@ -50,7 +50,7 @@ class Game {
     this.state = null; this.phaseEnd = 0;
     this.me = 'A'; this.host = true; this.link = null; this.bot = null; this.match = null;
     // 숨는 사람 조작
-    this.hx = 0; this.hz = MAP.HIDER_START[1]; this.hry = 0; this.crouch = false; this.healT = -1; this.stepT = 0;
+    this.hx = 0; this.hz = MAP.HIDER_START[1]; this.hry = 0; this.crouch = false; this.hy = 0; this.vy = 0; this.jumpReq = false; this.stepT = 0;
     this.remote = { x: 0, z: MAP.HIDER_START[1], ry: 0, c: 0, s: 0, h: 0 };
     // 저격수 조작
     this.yaw = 0; this.pitch = BASE_PITCH; this.zoom = 1; this.bolt = 0; this.recoil = 0;
@@ -97,11 +97,6 @@ class Game {
     this.bot?.onState(s, prev);
     if (!prev || prev.turn !== s.turn || (prev.phase === 'over' && s.phase !== 'over')) this.setupTurn(s);
     if (!prev || prev.phase !== s.phase) this.onPhase(s, prev);
-    // 회복 사용
-    if (prev) for (const id of ['A', 'B']) if (prev.kit[id] && !s.kit[id]) {
-      const av = this.avatars[id]; this.fx.heal(av.group.position.clone()); sfx.heal();
-      this.popup(av.group.position.clone().add(new THREE.Vector3(0, 2, 0)), `+${RULES.HEAL}`, 'heal');
-    }
     this.hud();
   }
 
@@ -120,8 +115,8 @@ class Game {
     sn.setMode('sniper'); hd.setMode('hider');
     sn.group.position.set(0, 6.12, MAP.TOWER_Z + 0.35); sn.group.rotation.y = Math.PI;
     hd.group.position.set(MAP.HIDER_START[0], 0, MAP.HIDER_START[1]); hd.group.rotation.y = 0;
-    this.hx = MAP.HIDER_START[0]; this.hz = MAP.HIDER_START[1]; this.hry = 0; this.crouch = false; this.healT = -1;
-    this.remote = { x: this.hx, z: this.hz, ry: 0, c: 0, s: 0, h: 0 };
+    this.hx = MAP.HIDER_START[0]; this.hz = MAP.HIDER_START[1]; this.hry = 0; this.crouch = false; this.hy = 0; this.vy = 0; this.jumpReq = false;
+    this.remote = { x: this.hx, z: this.hz, y: 0, ry: 0, c: 0, s: 0, a: 0 };
     this.yaw = 0; this.pitch = BASE_PITCH; this.zoom = 1; this.bolt = 0; this.recoil = 0;
     this.remoteAim.set(0, Math.sin(BASE_PITCH), -Math.cos(BASE_PITCH)); this.aimSmooth.copy(this.remoteAim);
     this.curtainA = 1; this.curtain.visible = true;
@@ -188,14 +183,13 @@ class Game {
         break;
       }
       case 'state': if (!this.host) this.applyState(m.s); break;
-      case 'pose': if (this.hiderId() === from) { const h0 = this.remote.h; Object.assign(this.remote, m); if (m.h && !h0) this.avatars[from].startHeal(RULES.HEAL_TIME); } break;
+      case 'pose': if (this.hiderId() === from) Object.assign(this.remote, m); break;
       case 'aim': if (this.sniperId() === from) this.remoteAim.fromArray(m.d).normalize(); break;
       case 'shot':
         if (this.sniperId() !== from) break;
         this.applyShot(m, true);
         if (this.host) this.match.shot(from, m.res);
         break;
-      case 'heal': if (this.host) this.match.heal(from); break;
       case 'full': alert('방이 가득 찼습니다 (2명)'); location.reload(); break;
     }
   }
@@ -217,6 +211,7 @@ class Game {
       if (h.t > groundT) break;
       breaks.push({ id: h.piece.id, p: h.point.toArray().map((v) => +v.toFixed(3)) });
       if (h.piece.type === 'plank') { mult *= RULES.PLANK_PEN; continue; }
+      if (h.piece.type === 'bag') { mult *= RULES.BAG_PEN; continue; } // 포대자루도 뚫린다
       end = h.point; stopped = true; break;
     }
     let hit = null;
@@ -270,9 +265,8 @@ class Game {
       if (e.code === 'KeyC') this.crouch = !this.crouch;
       if (e.code === 'KeyI') { prefs.invX = !prefs.invX; savePrefs(); syncInvert(); this.popupScreen(`조준 좌우 ${prefs.invX ? '반전' : '기본'}`, 'miss'); }
       if (e.code === 'KeyK') { prefs.invY = !prefs.invY; savePrefs(); syncInvert(); this.popupScreen(`조준 상하 ${prefs.invY ? '반전' : '기본'}`, 'miss'); }
-      if (e.code === 'KeyH' || e.code === 'KeyQ') this.useKit();
       if (e.code === 'KeyZ' || e.code === 'KeyR') this.cycleZoom(1);
-      if (e.code === 'Space' || e.code === 'KeyE') this.fire();
+      if (e.code === 'Space' || e.code === 'KeyE') { if (this.myRole === 'sniper') this.fire(); else if (e.code === 'Space' && !e.repeat) this.jumpReq = true; }
       if (['Space', 'ArrowUp', 'ArrowDown', 'Tab'].includes(e.code)) e.preventDefault();
     });
     addEventListener('keyup', (e) => this.keys.delete(e.code));
@@ -299,11 +293,6 @@ class Game {
     const n = this.zoom + d;
     this.zoom = noWrap ? clamp(n, 0, ZOOMS.length - 1) : (n + ZOOMS.length) % ZOOMS.length;
     sfx.tick();
-  }
-  useKit() {
-    const s = this.state;
-    if (!s || this.myRole !== 'hider' || !s.kit[this.me] || this.healT > 0 || !['hide', 'shoot'].includes(s.phase) || this.avatars[this.me].dead) return;
-    this.healT = RULES.HEAL_TIME; this.avatars[this.me].startHeal(RULES.HEAL_TIME);
   }
 
   // ===== 매 프레임 =====
@@ -340,8 +329,13 @@ class Game {
       if (K.has('KeyS') || K.has('ArrowDown')) mz -= 1;
       if (this.touch.move) { mx -= this.touch.move.x; mz -= this.touch.move.y; }
       const run = (K.has('ShiftLeft') || K.has('ShiftRight') || this.touch.run) && !this.crouch;
-      if (this.healT > 0) { this.healT -= dt; mx = mz = 0; if (this.healT <= 0) { if (this.host) this.match.heal(this.me); else this.send({ t: 'heal' }); } }
-      if (!canMove) { mx = mz = 0; }
+      if (!canMove) { mx = mz = 0; this.jumpReq = false; }
+      // 점프
+      const onGround = this.hy <= 0;
+      if (this.jumpReq && onGround) { this.vy = RULES.JUMP; this.crouch = false; sfx.step(); }
+      this.jumpReq = false;
+      if (!onGround || this.vy > 0) { this.vy -= RULES.GRAVITY * dt; this.hy = Math.max(0, this.hy + this.vy * dt); if (this.hy <= 0) { this.vy = 0; sfx.step(); } }
+      const air = this.hy > 0;
       const len = Math.hypot(mx, mz);
       const sp = this.crouch ? 1.3 : run ? 4.4 : 2.1;
       let speed = 0;
@@ -352,21 +346,21 @@ class Game {
         this.hz = clamp(this.hz + vz * dt, MAP.HIDE_Z0, MAP.HIDE_Z1);
         speed = sp * k;
         this.hry = Math.atan2(vx, vz);
-        this.stepT -= dt * speed; if (this.stepT <= 0) { this.stepT = 1.1; if (!this.crouch) sfx.step(); }
+        this.stepT -= dt * speed; if (this.stepT <= 0) { this.stepT = 1.1; if (!this.crouch && !air) sfx.step(); }
       } else this.hry = damp(this.hry, 0, 4, dt);
-      av.group.position.set(this.hx, 0, this.hz);
+      av.group.position.set(this.hx, this.hy, this.hz);
       av.group.rotation.y = lerpAngle(av.group.rotation.y, this.hry, Math.min(1, dt * 12));
       av.crouchFlag = this.crouch;
-      av.animate(dt, speed, this.crouch);
+      av.animate(dt, speed, this.crouch, air);
       this.sendT -= dt;
-      if (this.sendT <= 0) { this.sendT = 0.05; this.send({ t: 'pose', x: +this.hx.toFixed(3), z: +this.hz.toFixed(3), ry: +this.hry.toFixed(2), c: this.crouch ? 1 : 0, s: +speed.toFixed(2), h: this.healT > 0 ? 1 : 0 }); }
+      if (this.sendT <= 0) { this.sendT = 0.05; this.send({ t: 'pose', x: +this.hx.toFixed(3), z: +this.hz.toFixed(3), ry: +this.hry.toFixed(2), c: this.crouch ? 1 : 0, s: +speed.toFixed(2), y: +this.hy.toFixed(3), a: air ? 1 : 0 }); }
     } else {
       const r = this.remote;
       const p = av.group.position;
-      p.x = damp(p.x, r.x, 14, dt); p.z = damp(p.z, r.z, 14, dt); p.y = 0;
+      p.x = damp(p.x, r.x, 14, dt); p.z = damp(p.z, r.z, 14, dt); p.y = damp(p.y, r.y || 0, 18, dt);
       av.group.rotation.y = lerpAngle(av.group.rotation.y, r.ry, Math.min(1, dt * 12));
       av.crouchFlag = !!r.c;
-      av.animate(dt, r.s, !!r.c);
+      av.animate(dt, r.s, !!r.c, !!r.a);
     }
     // 저격수 아바타
     const sn = this.avatars[s.sniper];
@@ -462,7 +456,6 @@ class Game {
       box.querySelector('.fill').style.width = `${s.hp[id]}%`;
       box.querySelector('.fill').classList.toggle('low', s.hp[id] <= 35);
       box.querySelector('.num').textContent = s.hp[id];
-      box.querySelector('.kit').classList.toggle('used', !s.kit[id]);
       box.querySelector('.role').textContent = s.sniper === id ? '🎯 저격' : '🛡️ 숨기';
     }
     $('#turnInfo').textContent = `${s.turn}번째 턴`;
@@ -470,7 +463,7 @@ class Game {
     for (let i = 0; i < RULES.SHOTS; i++) { const b = document.createElement('i'); if (i < s.shots) b.className = 'spent'; ammo.appendChild(b); }
     $('#help').innerHTML = this.myRole === 'sniper'
       ? '<span><kbd>마우스</kbd> 조준</span><span><kbd>클릭</kbd> 발사</span><span><kbd>휠·우클릭</kbd> 배율</span><span><kbd>I</kbd> 좌우 반전</span><span><kbd>K</kbd> 상하 반전</span>'
-      : '<span><kbd>A D</kbd> 좌우</span><span><kbd>W S</kbd> 앞뒤</span><span><kbd>Shift</kbd> 달리기</span><span><kbd>C</kbd> 웅크리기</span><span><kbd>H</kbd> 회복(1회)</span>';
+      : '<span><kbd>A D</kbd> 좌우</span><span><kbd>W S</kbd> 앞뒤</span><span><kbd>Shift</kbd> 달리기</span><span><kbd>Space</kbd> 점프</span><span><kbd>C</kbd> 웅크리기</span>';
     this.touch.setRole(this.myRole);
   }
   updateTimer() {
@@ -488,7 +481,6 @@ class Game {
       $('#lockHint').classList.toggle('hidden', !!document.pointerLockElement || this.touch.enabled);
     }
     const sn = this.avatars[s.sniper];
-    $('#kitHint').classList.toggle('hidden', !(this.myRole === 'hider' && s.kit[this.me] && s.hp[this.me] < RULES.HP && ['hide', 'shoot'].includes(s.phase)));
     void sn;
   }
 

@@ -41,12 +41,12 @@ export class FX {
     }
     for (let i = 0; i < 2; i++) this.puff(P.clone().add(new THREE.Vector3((Math.random() - 0.5) * 0.3, (Math.random() - 0.5) * 0.3, 0)), 0xe8d3b0, 0.4, 1.1, D.clone().multiplyScalar(0.6 + Math.random()));
   }
-  sand(P, D) {
-    for (let i = 0; i < 14; i++) {
+  sand(P, D, k = 1) {
+    for (let i = 0; i < Math.round(14 * k); i++) {
       const v = D.clone().multiplyScalar(1 + Math.random() * 3).add(new THREE.Vector3((Math.random() - 0.5) * 4, Math.random() * 3.5, (Math.random() - 0.5) * 4));
       const s = 0.02 + Math.random() * 0.03; this.chunk(this.m.sand, P, v, [s, s, s], 1.6);
     }
-    for (let i = 0; i < 3; i++) this.puff(P.clone().add(new THREE.Vector3((Math.random() - 0.5) * 0.5, Math.random() * 0.3, (Math.random() - 0.5) * 0.4)), 0xf1dfb5, 0.6 + Math.random() * 0.4, 1.8, new THREE.Vector3((Math.random() - 0.5), 0.3, D.z * 0.6), 3);
+    for (let i = 0; i < Math.max(1, Math.round(3 * k)); i++) this.puff(P.clone().add(new THREE.Vector3((Math.random() - 0.5) * 0.5, Math.random() * 0.3, (Math.random() - 0.5) * 0.4)), 0xf1dfb5, 0.6 + Math.random() * 0.4, 1.8, new THREE.Vector3((Math.random() - 0.5), 0.3, D.z * 0.6), 3);
   }
   sparks(P, D) {
     for (let i = 0; i < 8; i++) {

@@ -23,7 +23,7 @@ export class Touch {
     const btn = (id, down, up) => { const b = $(id); b.addEventListener('touchstart', (e) => { e.preventDefault(); e.stopPropagation(); b.classList.add('on'); down(); }, { passive: false }); b.addEventListener('touchend', (e) => { e.preventDefault(); b.classList.remove('on'); up?.(); }); };
     btn('#tCrouch', () => { this.g.crouch = !this.g.crouch; });
     btn('#tRun', () => { this.run = true; }, () => { this.run = false; });
-    btn('#tHeal', () => this.g.useKit());
+    btn('#tJump', () => { this.g.jumpReq = true; });
     btn('#tFire', () => this.g.fire());
     btn('#tZoom', () => this.g.cycleZoom(1));
   }

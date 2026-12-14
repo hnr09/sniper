@@ -5,7 +5,7 @@ export class Match {
   // emit(state): 내 화면과 상대에게 상태를 보낸다
   constructor(emit, { first = 'A' } = {}) {
     this.emit = emit;
-    this.s = { turn: 0, sniper: first === 'A' ? 'B' : 'A', phase: 'intro', seeds: { A: 0, B: 0 }, hp: { A: RULES.HP, B: RULES.HP }, kit: { A: 1, B: 1 }, shots: 0, winner: null };
+    this.s = { turn: 0, sniper: first === 'A' ? 'B' : 'A', phase: 'intro', seeds: { A: 0, B: 0 }, hp: { A: RULES.HP, B: RULES.HP }, shots: 0, winner: null };
     // 바리케이드는 사람마다 따로, 매치 동안 한 번만 짓는다 (부서진 채로 남는다)
     this.s.seeds.A = Math.floor(Math.random() * 2 ** 31);
     do { this.s.seeds.B = Math.floor(Math.random() * 2 ** 31); } while (this.s.seeds.B === this.s.seeds.A);
@@ -14,7 +14,7 @@ export class Match {
   get hider() { return this.s.sniper === 'A' ? 'B' : 'A'; }
   start() { this.nextTurn(); }
   set(phase, dur) { this.s.phase = phase; this.endsAt = performance.now() / 1000 + dur; this.push(); }
-  push() { this.emit({ ...this.s, hp: { ...this.s.hp }, kit: { ...this.s.kit }, seeds: { ...this.s.seeds }, left: Math.max(0, this.endsAt - performance.now() / 1000) }); }
+  push() { this.emit({ ...this.s, hp: { ...this.s.hp }, seeds: { ...this.s.seeds }, left: Math.max(0, this.endsAt - performance.now() / 1000) }); }
 
   nextTurn() {
     const s = this.s;
@@ -48,13 +48,6 @@ export class Match {
     if (s.hp[this.hider] <= 0) { this.set('dead', 3.2); return true; }
     if (s.shots >= RULES.SHOTS) this.set('after', RULES.AFTER);
     else this.push();
-    return true;
-  }
-  heal(by) {
-    const s = this.s;
-    if (by !== this.hider || !s.kit[by] || !['hide', 'shoot'].includes(s.phase) || s.hp[by] <= 0) return false;
-    s.kit[by] = 0; s.hp[by] = Math.min(RULES.HP, s.hp[by] + RULES.HEAL);
-    this.push();
     return true;
   }
 }

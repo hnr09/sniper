@@ -1,4 +1,4 @@
-// 혼자 할 때의 상대 BOT. 네트워크 상대와 똑같은 메시지(pose/aim/shot/heal)를 만든다.
+// 혼자 할 때의 상대 BOT. 네트워크 상대와 똑같은 메시지(pose/aim/shot)를 만든다.
 import * as THREE from 'three';
 import { MAP, RULES } from './config.js';
 import { clamp, rand } from './util.js';
@@ -7,7 +7,7 @@ export class Bot {
   constructor(game, id = 'B', level = 'normal') {
     this.g = game; this.id = id; this.level = level;
     this.x = 0; this.z = MAP.HIDER_START[1]; this.crouch = false; this.speed = 0; this.ry = 0;
-    this.target = null; this.think = 0; this.healing = -1; this.dodgeT = 0;
+    this.target = null; this.think = 0; this.dodgeT = 0;
     this.aim = new THREE.Vector3(0, 1.2, 0); this.aimGoal = this.aim.clone(); this.dwell = 0; this.bolt = 0; this.sendT = 0;
   }
   send(m) { this.g.onRemote({ ...m, _bot: true }); }
@@ -15,7 +15,7 @@ export class Bot {
   // 상태가 바뀔 때
   onState(s, prev) {
     if (!prev || prev.turn !== s.turn) {
-      this.x = MAP.HIDER_START[0]; this.z = MAP.HIDER_START[1]; this.crouch = false; this.target = null; this.healing = -1;
+      this.x = MAP.HIDER_START[0]; this.z = MAP.HIDER_START[1]; this.crouch = false; this.target = null;
       this.aim.set(rand(-6, 6), 1.2, 0); this.aimGoal.copy(this.aim); this.dwell = rand(1.5, 3); this.plan = null;
     }
   }
@@ -59,11 +59,6 @@ export class Bot {
       this.think = rand(0.35, 0.8) * (this.level === 'hard' ? 0.6 : 1);
       if (Math.random() < 0.75) this.target = this.pickSpot(laser.x);
     }
-    // 회복
-    if (this.healing > 0) { this.healing -= dt; if (this.healing <= 0) this.send({ t: 'heal' }); this.pose(0, true); return; }
-    if (s.kit[this.id] && s.hp[this.id] <= 60 && s.phase !== 'intro' && (!laser || Math.abs(laser.x - this.x) > 3)) {
-      this.healing = RULES.HEAL_TIME; this.pose(0, true); return;
-    }
     const dx = this.target.x - this.x;
     const run = Math.abs(dx) > 2.5 && (s.phase === 'hide' || Math.random() < 0.02 || this.running);
     this.running = run;
@@ -79,9 +74,8 @@ export class Bot {
     // 가끔 자리를 옮긴다
     if (near && Math.random() < dt * 0.06) this.target = this.pickSpot(this.x);
   }
-  pose(speed, healing = false) {
-    this.sendT -= 1 / 60;
-    this.send({ t: 'pose', x: this.x, z: this.z, ry: this.ry, c: this.crouch ? 1 : 0, s: speed, h: healing ? 1 : 0 });
+  pose(speed) {
+    this.send({ t: 'pose', x: this.x, z: this.z, y: 0, ry: this.ry, c: this.crouch ? 1 : 0, s: speed, a: 0 });
   }
 
   sniper(dt, s) {

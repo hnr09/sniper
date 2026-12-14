@@ -8,7 +8,8 @@ import { woodTex, crateTex, burlapTex } from './textures.js';
 import { mulberry32 } from './util.js';
 
 const PLANK_W = 0.27, PLANK_T = 0.06;
-const HOLE_R = 0.45; // 판자 구멍 반지름 (맞은 곳 주변 판자까지 깨진다)
+const HOLE_R = 0.62;
+const BAG_R = 0.3;   // 포대자루가 함께 터지는 거리 // 판자 구멍 반지름 (맞은 곳 주변 판자까지 깨진다)
 const BAG = { w: 0.64, h: 0.25, d: 0.38 };
 const DRUM_COLORS = [0xe8504a, 0x3f8fe8, 0xf2c230, 0x4cbf6a];
 
@@ -251,7 +252,7 @@ export class Barricade {
     const P = new THREE.Vector3(...point); const D = new THREE.Vector3(...dir).normalize();
     switch (p.type) {
       case 'plank': return this.breakPlanks(p, P, D);
-      case 'bag': this.fx.sand(P, D); this.burstBag(p, P, D); this.removePiece(p); this.settle(); return 'sand';
+      case 'bag': return this.breakBags(p, P, D);
       case 'crate': this.fx.splinters(P, D, 8); this.burstCrate(p, P, D); this.removePiece(p); this.settle(); return 'wood';
       case 'drum': return this.knockDrum(p, P, D);
       case 'post': this.fx.splinters(P, D, 5); return 'wood';
@@ -298,6 +299,13 @@ export class Barricade {
       const size = [x ? 0.05 : s * 0.95, y ? 0.05 : s * 0.95, z ? 0.05 : s * 0.95];
       this.debrisBox(pos, size, this.mat.crate, P, D, 5);
     }
+  }
+  // 포대자루: 맞은 자루와 그 주변 자루까지 터진다
+  breakBags(hit, P, D) {
+    const list = [...this.pieces.values()].filter((q) => q.alive && q.type === 'bag' && (q === hit || q.box.distanceToPoint(P) < BAG_R));
+    for (const q of list) { if (q === hit) this.burstBag(q, P, D); this.fx.sand(q.box.getCenter(new THREE.Vector3()), D, q === hit ? 1 : 0.4); this.removePiece(q); }
+    this.settle();
+    return 'sand';
   }
   burstBag(p, P, D) {
     const c = p.mesh.position;

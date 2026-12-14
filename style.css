@@ -53,16 +53,13 @@ details summary { font-family: 'Jua', sans-serif; cursor: pointer; font-size: 17
 .pbar.right { margin-left: auto; text-align: right; }
 .pbar .nm { font-family: 'Jua', sans-serif; font-size: 18px; -webkit-text-stroke: 0.5px var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-right: 70px; }
 .pbar.right .nm { padding: 0 0 0 70px; }
-.pbar .role { position: absolute; top: 6px; right: 40px; font-family: 'Jua'; font-size: 13px; }
-.pbar.right .role { right: auto; left: 40px; }
+.pbar .role { position: absolute; top: 6px; right: 10px; font-family: 'Jua'; font-size: 13px; }
+.pbar.right .role { right: auto; left: 10px; }
 .track { height: 18px; background: #e4e7f0; border: 2px solid var(--ink); border-radius: 10px; overflow: hidden; position: relative; margin-top: 4px; }
 .fill { height: 100%; background: linear-gradient(#8bf06a, #4cbf3a); transition: width .4s cubic-bezier(.3,1.4,.5,1); }
 .fill.low { background: linear-gradient(#ff8a8a, #ff4d5e); }
 .pbar.right .fill { margin-left: auto; }
 .num { position: absolute; inset: 0; text-align: center; font-family: 'Jua'; font-size: 14px; line-height: 15px; color: var(--ink); text-shadow: 0 0 3px #fff, 0 0 3px #fff; }
-.kit { position: absolute; top: 4px; right: 8px; width: 26px; height: 26px; border-radius: 8px; background: #fff; border: 2px solid var(--ink); color: #ff4d5e; font-weight: 900; text-align: center; line-height: 22px; }
-.pbar.right .kit { right: auto; left: 8px; }
-.kit.used { opacity: .25; filter: grayscale(1); }
 #mid { text-align: center; min-width: 120px; }
 #turnInfo { font-family: 'Jua'; background: var(--ink); color: #fff; border-radius: 12px; padding: 3px 10px; display: inline-block; font-size: 14px; }
 #timer { font-family: 'Jua'; font-size: 40px; color: #fff; -webkit-text-stroke: 2px var(--ink); paint-order: stroke fill; text-shadow: 0 4px 0 var(--ink); min-height: 46px; }
@@ -83,8 +80,6 @@ body:not(.as-sniper) #ammo { opacity: .75; transform: scale(.8); }
 body.touch #help { display: none; }
 #danger { position: absolute; top: 120px; left: 50%; transform: translateX(-50%); font-family: 'Jua'; font-size: 22px; color: #fff; background: var(--red); border: 3px solid var(--ink); border-radius: 14px; padding: 4px 14px; opacity: 0; transition: opacity .15s; }
 #danger.on { opacity: 1; animation: pulse .3s infinite alternate; }
-#kitHint { position: absolute; bottom: 56px; left: 50%; transform: translateX(-50%); font-family: 'Jua'; background: #eaffea; border: 2px solid var(--ink); border-radius: 12px; padding: 4px 10px; }
-body.touch #kitHint { display: none; }
 #hitflash { position: absolute; inset: 0; background: radial-gradient(circle, rgba(255,255,255,0) 40%, rgba(255,77,94,.75)); opacity: 0; transition: opacity .4s; }
 #hitflash.white { background: radial-gradient(circle, rgba(255,240,200,0) 30%, rgba(255,240,200,.7)); }
 

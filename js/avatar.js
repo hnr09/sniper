@@ -72,7 +72,7 @@ export class Avatar {
     this.group = new THREE.Group();
     this.color = color; this.hatId = hat; this.name = name;
     this.ready = false; this.dead = false; this.cur = null; this.gestureT = 0; this.mode = 'hider';
-    this.aimDir = new THREE.Vector3(0, 0, -1); this.healT = -1;
+    this.aimDir = new THREE.Vector3(0, 0, -1); this.wasAir = false; this.airT = 0; this.landT = 0;
     this.ready$ = loadAvatarAssets().then(() => this.init());
   }
 
@@ -89,7 +89,7 @@ export class Avatar {
     this.mixer = new THREE.AnimationMixer(model);
     this.actions = {};
     for (const [n, c] of Object.entries(asset.clips)) this.actions[n] = this.mixer.clipAction(c);
-    for (const n of ['Death01', 'Hit_Chest', 'Hit_Head', 'Interact', 'Jump_Land']) { const a = this.actions[n]; if (a) { a.setLoop(THREE.LoopOnce, 1); a.clampWhenFinished = true; } }
+    for (const n of ['Death01', 'Hit_Chest', 'Hit_Head', 'Interact', 'Jump_Start', 'Jump_Land']) { const a = this.actions[n]; if (a) { a.setLoop(THREE.LoopOnce, 1); a.clampWhenFinished = true; } }
     this.ready = true;
     this.setHat(this.hatId);
     this.play('Idle_Loop', 0);
@@ -123,8 +123,7 @@ export class Avatar {
 
   hit(part) { this.gesture(part === 'head' ? 'Hit_Head' : 'Hit_Chest', 0.55, 1.5); }
   die() { if (this.dead) return; this.dead = true; this.gestureT = 0; this.play('Death01', 0.12, 1.1, true); }
-  revive() { this.dead = false; this.gestureT = 0; this.healT = -1; if (this.ready) { this.cur?.stop(); this.cur = null; this.play('Idle_Loop', 0); } }
-  startHeal(dur) { this.healT = dur; this.gesture('Interact', dur, 0.9); }
+  revive() { this.dead = false; this.gestureT = 0; this.wasAir = false; this.landT = 0; if (this.ready) { this.cur?.stop(); this.cur = null; this.play('Idle_Loop', 0); } }
 
   // 저격수 모드: 무릎 꿇고 총을 든다
   setMode(mode) {
@@ -135,13 +134,20 @@ export class Avatar {
   attachRifle() { this.group.add(this.rifle); }
 
   // 숨는 사람: speed m/s, crouch
-  animate(dt, speed, crouch) {
+  animate(dt, speed, crouch, air = false) {
     if (!this.ready) return;
     this.speedS = (this.speedS ?? speed) + (speed - (this.speedS ?? speed)) * Math.min(1, dt * 10);
     const s = this.speedS;
-    if (this.healT > 0) this.healT -= dt;
     if (!this.dead) {
-      if (this.gestureT > 0) this.gestureT -= dt;
+      // 점프: 도약 → 공중 → 착지
+      if (air && !this.wasAir) { this.airT = 0; this.gestureT = 0; this.play('Jump_Start', 0.08, 1.8, true); }
+      if (!air && this.wasAir) { this.landT = s < 2.5 ? 0.2 : 0; if (this.landT) this.play('Jump_Land', 0.06, 1.7, true); }
+      this.wasAir = air;
+      if (air) this.airT += dt;
+      if (this.landT > 0) this.landT -= dt;
+      if (air) { if (this.airT > 0.2) this.play('Jump_Loop', 0.15); }
+      else if (this.landT > 0) { /* 착지 */ }
+      else if (this.gestureT > 0) this.gestureT -= dt;
       else if (this.mode === 'sniper') this.play('Crouch_Idle_Loop', 0.3, 0.6);
       else if (crouch) this.play(s > 0.25 ? 'Crouch_Fwd_Loop' : 'Crouch_Idle_Loop', 0.22, Math.max(0.7, s / 1.1));
       else if (s < 0.3) this.play('Idle_Loop', 0.3);

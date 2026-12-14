@@ -12,9 +12,10 @@ export const RULES = {
   SHOOT: 30,           // 저격 제한 시간
   AFTER: 2.2,          // 마지막 발사 뒤 결과 보기
   BOLT: 1.35,          // 볼트액션 재장전
-  HEAL: 40,            // 회복 아이템 회복량 (매치당 1회)
-  HEAL_TIME: 1.6,      // 회복하는 데 걸리는 시간 (움직일 수 없음)
   PLANK_PEN: 0.6,      // 판자를 뚫고 맞으면 데미지 배율
+  BAG_PEN: 0.45,       // 포대자루를 뚫고 맞으면 데미지 배율
+  JUMP: 4.6,           // 점프 속도 (m/s)
+  GRAVITY: 13,
 };
 // 부위별 데미지
 export const DAMAGE = { head: 65, torso: 34, arm: 16, leg: 21 };
