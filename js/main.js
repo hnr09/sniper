@@ -115,7 +115,7 @@ class Game {
     sn.setMode('sniper'); hd.setMode('hider');
     sn.group.position.set(0, 6.12, MAP.TOWER_Z + 0.35); sn.group.rotation.y = Math.PI;
     hd.group.position.set(MAP.HIDER_START[0], 0, MAP.HIDER_START[1]); hd.group.rotation.y = 0;
-    this.hx = MAP.HIDER_START[0]; this.hz = MAP.HIDER_START[1]; this.hry = 0; this.crouch = false; this.hy = 0; this.vy = 0; this.jumpReq = false;
+    this.hx = MAP.HIDER_START[0]; this.hz = MAP.HIDER_START[1]; this.hry = 0; this.crouch = false; this.hy = 0; this.vy = 0; this.jumpReq = false; this.stam = RULES.STAMINA; this.tired = false;
     this.remote = { x: this.hx, z: this.hz, y: 0, ry: 0, c: 0, s: 0, a: 0 };
     this.yaw = 0; this.pitch = BASE_PITCH; this.zoom = 1; this.bolt = 0; this.recoil = 0;
     this.remoteAim.set(0, Math.sin(BASE_PITCH), -Math.cos(BASE_PITCH)); this.aimSmooth.copy(this.remoteAim);
@@ -213,6 +213,7 @@ class Game {
       if (h.piece.type === 'plank') { mult *= RULES.PLANK_PEN; continue; }
       if (h.piece.type === 'bag') { mult *= RULES.BAG_PEN; continue; } // 포대자루도 뚫린다
       if (h.piece.type === 'crate') { mult *= RULES.CRATE_PEN; continue; } // 상자도 뚫린다
+      if (h.piece.type === 'drum') { mult *= RULES.DRUM_PEN; continue; } // 드럼통도 뚫린다
       end = h.point; stopped = true; break;
     }
     let hit = null;
@@ -329,7 +330,13 @@ class Game {
       if (K.has('KeyW') || K.has('ArrowUp')) mz += 1;
       if (K.has('KeyS') || K.has('ArrowDown')) mz -= 1;
       if (this.touch.move) { mx -= this.touch.move.x; mz -= this.touch.move.y; }
-      const run = (K.has('ShiftLeft') || K.has('ShiftRight') || this.touch.run) && !this.crouch;
+      // 달리기는 기력을 쓴다
+      const wantRun = (K.has('ShiftLeft') || K.has('ShiftRight') || this.touch.run) && !this.crouch;
+      if (this.stam <= 0) this.tired = true;
+      if (this.tired && this.stam >= RULES.STAMINA_MIN) this.tired = false;
+      const run = wantRun && !this.tired && Math.hypot(mx, mz) > 0.05 && canMove;
+      this.stam = run ? Math.max(0, this.stam - dt) : Math.min(RULES.STAMINA, this.stam + dt * RULES.STAMINA_REGEN);
+      const sb = $('#stam'); sb.firstElementChild.style.width = `${(this.stam / RULES.STAMINA) * 100}%`; sb.classList.toggle('tired', !!this.tired); sb.classList.toggle('full', this.stam >= RULES.STAMINA);
       if (!canMove) { mx = mz = 0; this.jumpReq = false; }
       // 점프
       const onGround = this.hy <= 0;
@@ -412,6 +419,7 @@ class Game {
     const cam = this.camera;
     const sniper = this.myRole === 'sniper';
     $('#scope').classList.toggle('hidden', !sniper);
+    $('#stam').classList.toggle('hidden', sniper);
     document.body.classList.toggle('as-sniper', sniper);
     if (sniper) {
       cam.position.copy(EYE);

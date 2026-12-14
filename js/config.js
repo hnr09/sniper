@@ -15,7 +15,11 @@ export const RULES = {
   PLANK_PEN: 0.6,      // 판자를 뚫고 맞으면 데미지 배율
   BAG_PEN: 0.45,       // 포대자루를 뚫고 맞으면 데미지 배율
   CRATE_PEN: 0.5,      // 상자를 뚫고 맞으면 데미지 배율
-  SPEED: { crouch: 0.9, walk: 1.4, run: 2.9 }, // 숨는 사람 이동 속도 (m/s)
+  DRUM_PEN: 0.4,       // 드럼통을 뚫고 맞으면 데미지 배율
+  SPEED: { crouch: 0.9, walk: 1.4, run: 2.4 }, // 숨는 사람 이동 속도 (m/s)
+  STAMINA: 2.5,        // 달릴 수 있는 시간 (초)
+  STAMINA_REGEN: 0.45, // 걷거나 서 있을 때 초당 회복
+  STAMINA_MIN: 0.6,    // 다 쓰면 이만큼 찰 때까지 못 달림
   JUMP: 4.6,           // 점프 속도 (m/s)
   GRAVITY: 13,
 };

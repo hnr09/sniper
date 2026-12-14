@@ -144,3 +144,11 @@ body.loaded #loading { display: none; }
 
 .row.checks label { font-size: 14px; display: flex; align-items: center; gap: 6px; }
 .row.checks input { width: auto; margin: 0; }
+
+/* 기력(달리기) */
+#stam { position: absolute; left: 50%; bottom: 52px; transform: translateX(-50%); width: 180px; height: 14px; background: rgba(255,255,255,.75); border: 2px solid var(--ink); border-radius: 8px; overflow: hidden; transition: opacity .3s; }
+#stam > div { height: 100%; width: 100%; background: linear-gradient(#ffe27a, #ffb800); }
+#stam span { position: absolute; inset: 0; text-align: center; font-family: 'Jua'; font-size: 11px; line-height: 11px; color: var(--ink); }
+#stam.full { opacity: .45; }
+#stam.tired > div { background: linear-gradient(#ff9a9a, #ff4d5e); }
+body.touch #stam { bottom: 170px; }

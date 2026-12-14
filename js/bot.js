@@ -15,7 +15,7 @@ export class Bot {
   // 상태가 바뀔 때
   onState(s, prev) {
     if (!prev || prev.turn !== s.turn) {
-      this.x = MAP.HIDER_START[0]; this.z = MAP.HIDER_START[1]; this.crouch = false; this.target = null;
+      this.x = MAP.HIDER_START[0]; this.z = MAP.HIDER_START[1]; this.crouch = false; this.target = null; this.stam = RULES.STAMINA; this.tired = false;
       this.aim.set(rand(-6, 6), 1.2, 0); this.aimGoal.copy(this.aim); this.dwell = rand(1.5, 3); this.plan = null;
     }
   }
@@ -60,10 +60,14 @@ export class Bot {
       if (Math.random() < 0.75) this.target = this.pickSpot(laser.x);
     }
     const dx = this.target.x - this.x;
-    const run = Math.abs(dx) > 2.5 && (s.phase === 'hide' || Math.random() < 0.02 || this.running);
+    if (this.stam == null) this.stam = RULES.STAMINA;
+    if (this.stam <= 0) this.tired = true;
+    if (this.tired && this.stam >= RULES.STAMINA_MIN) this.tired = false;
+    const run = !this.tired && Math.abs(dx) > 2.5 && (s.phase === 'hide' || Math.random() < 0.02 || this.running);
     this.running = run;
+    this.stam = run ? Math.max(0, this.stam - dt) : Math.min(RULES.STAMINA, this.stam + dt * RULES.STAMINA_REGEN);
     const exposed = this.coverAt(this.x) < 1.1;
-    const v = Math.abs(dx) < 0.05 ? 0 : (run || exposed ? RULES.SPEED.run : this.target.crouch ? RULES.SPEED.crouch : RULES.SPEED.walk);
+    const v = Math.abs(dx) < 0.05 ? 0 : (run ? RULES.SPEED.run : exposed ? RULES.SPEED.walk : this.target.crouch ? RULES.SPEED.crouch : RULES.SPEED.walk);
     const step = Math.sign(dx) * Math.min(Math.abs(dx), v * dt);
     this.x = clamp(this.x + step, -MAP.HIDE_X, MAP.HIDE_X);
     this.z += (-1.35 - this.z) * Math.min(1, dt * 2);
