@@ -31,6 +31,7 @@
       <label>라운드 <select id="rounds"><option value="2">2</option><option value="3" selected>3</option><option value="5">5</option></select></label>
       <label>BOT 난이도 <select id="level"><option value="normal">보통</option><option value="hard">어려움</option></select></label>
     </div>
+    <label>조준경 휠 방향 <select id="wheelDir"><option value="normal">기본 (위로 굴리면 확대)</option><option value="invert">반대 (아래로 굴리면 확대)</option></select></label>
     <button id="soloBtn" class="big">🤖 BOT과 대결</button>
     <div class="row online">
       <input id="room" maxlength="6" placeholder="방 코드 (비우면 새로 만듦)" autocomplete="off">
@@ -42,7 +43,7 @@
         <li>한 명은 <b>저격수</b>, 한 명은 <b>바리케이드 뒤에 숨는 사람</b>. 저격수가 3발을 쏘면 역할을 바꿉니다.</li>
         <li>처음 몇 초 동안은 <b>빛의 가림막</b>이 생겨 저격수가 어디로 숨는지 볼 수 없습니다.</li>
         <li>저격수가 노리는 곳은 <b style="color:#e63946">빨간 레이저</b>로 보입니다. 보고 피하세요!</li>
-        <li>맞은 바리케이드는 부서집니다. <b>판자는 총알이 뚫고 지나가고</b>(데미지 60%), 포대자루·상자·드럼통은 막아 주지만 부서지거나 날아갑니다.</li>
+        <li>맞은 바리케이드는 부서지고 <b>매치가 끝날 때까지 그대로 남습니다</b>. <b>판자는 맞은 곳 주변까지 구멍이 나고 총알이 뚫고 지나가며</b>(데미지 60%), 포대자루·상자·드럼통은 막아 주지만 부서지거나 날아갑니다.</li>
         <li>포대자루는 낮아서 <b>웅크려야</b> 숨을 수 있고, 문 모양 구멍은 지나갈 때 보입니다.</li>
         <li>데미지: 머리 65 · 몸통 34 · 다리 21 · 팔 16. 체력 100.</li>
         <li>숨는 사람은 매치에 한 번 <b>회복 상자</b>(+40)를 쓸 수 있습니다. 쓰는 동안은 움직일 수 없어요.</li>

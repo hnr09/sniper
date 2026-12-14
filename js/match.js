@@ -6,6 +6,8 @@ export class Match {
   constructor(emit, { rounds = 3, first = 'A' } = {}) {
     this.emit = emit;
     this.s = { turn: 0, total: rounds * 2, sniper: first === 'A' ? 'B' : 'A', phase: 'intro', seed: 0, hp: { A: RULES.HP, B: RULES.HP }, kit: { A: 1, B: 1 }, shots: 0, winner: null };
+    // 바리케이드는 매치 동안 한 번만 짓는다 (부서진 채로 다음 턴에도 남는다)
+    this.s.seed = Math.floor(Math.random() * 2 ** 31);
     this.endsAt = 0;
   }
   get hider() { return this.s.sniper === 'A' ? 'B' : 'A'; }
@@ -17,7 +19,6 @@ export class Match {
     const s = this.s;
     if (s.turn >= s.total) return this.finish();
     s.turn++; s.sniper = s.sniper === 'A' ? 'B' : 'A'; s.shots = 0;
-    s.seed = Math.floor(Math.random() * 2 ** 31);
     this.set('intro', RULES.INTRO);
   }
   finish(winner) {

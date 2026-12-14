@@ -106,7 +106,8 @@ class Game {
   setupTurn(s) {
     this.mode = 'play';
     $('#title').classList.add('hidden'); $('#lobby').classList.add('hidden'); $('#over').classList.add('hidden'); $('#hud').classList.remove('hidden');
-    this.barricade.build(s.seed);
+    // 바리케이드는 매치 처음에만 새로 짓고, 부서진 상태는 다음 턴에도 그대로
+    if (this.builtSeed !== s.seed || s.turn === 1) { this.barricade.build(s.seed); this.builtSeed = s.seed; }
     const sn = this.avatars[s.sniper], hd = this.avatars[this.hiderId()];
     sn.revive(); hd.revive(); sn.group.visible = hd.group.visible = true;
     sn.setMode('sniper'); hd.setMode('hider');
@@ -264,7 +265,7 @@ class Game {
       if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
       this.keys.add(e.code);
       if (this.mode !== 'play') return;
-      if (e.code === 'KeyC' || e.code === 'ControlLeft') this.crouch = !this.crouch;
+      if (e.code === 'KeyC') this.crouch = !this.crouch;
       if (e.code === 'KeyH' || e.code === 'KeyQ') this.useKit();
       if (e.code === 'KeyZ' || e.code === 'KeyR') this.cycleZoom(1);
       if (e.code === 'Space' || e.code === 'KeyE') this.fire();
@@ -282,7 +283,7 @@ class Game {
     });
     cv.addEventListener('contextmenu', (e) => e.preventDefault());
     addEventListener('mousemove', (e) => { if (document.pointerLockElement === cv && this.myRole === 'sniper') this.look(e.movementX, e.movementY); });
-    addEventListener('wheel', (e) => { if (this.mode === 'play' && this.myRole === 'sniper') this.cycleZoom(e.deltaY < 0 ? 1 : -1, true); }, { passive: true });
+    addEventListener('wheel', (e) => { if (this.mode === 'play' && this.myRole === 'sniper') this.cycleZoom((e.deltaY < 0 ? 1 : -1) * (prefs.wheelInvert ? -1 : 1), true); }, { passive: true });
   }
   look(dx, dy) {
     const k = 0.0022 * (ZOOMS[this.zoom] / 40);
@@ -562,6 +563,8 @@ function skinUI() {
 }
 skinUI();
 $('#name').value = prefs.name;
+$('#wheelDir').value = prefs.wheelInvert ? 'invert' : 'normal';
+$('#wheelDir').addEventListener('change', () => { prefs.wheelInvert = $('#wheelDir').value === 'invert'; savePrefs(); });
 $('#name').addEventListener('input', () => { prefs.name = $('#name').value.trim().slice(0, 12); savePrefs(); });
 $('#room').value = (qs.get('room') || '').toUpperCase();
 $('#soloBtn').onclick = () => { initAudio(); game.startSolo($('#level').value); };

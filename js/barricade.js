@@ -3,13 +3,12 @@
 // - 총알에 맞은 조각은 부서진다: three.js ConvexObjectBreaker로 쪼개고 cannon-es 물리로 튄다
 import * as THREE from 'three';
 import * as CANNON from 'cannon-es';
-import { ConvexObjectBreaker } from 'three/addons/misc/ConvexObjectBreaker.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { woodTex, crateTex, burlapTex } from './textures.js';
 import { mulberry32 } from './util.js';
 
-const PLANK_W = 0.27, PLANK_GAP = 0.035, PLANK_T = 0.06;
+const PLANK_W = 0.27, PLANK_T = 0.06;
+const HOLE_R = 0.45; // 판자 구멍 반지름 (맞은 곳 주변 판자까지 깨진다)
 const BAG = { w: 0.64, h: 0.25, d: 0.38 };
 const DRUM_COLORS = [0xe8504a, 0x3f8fe8, 0xf2c230, 0x4cbf6a];
 
@@ -19,7 +18,6 @@ export class Barricade {
     this.root = new THREE.Group(); scene.add(this.root);
     this.debrisRoot = new THREE.Group(); scene.add(this.debrisRoot);
     this.pieces = new Map(); this.debris = []; this.falling = [];
-    this.breaker = new ConvexObjectBreaker(0.12);
     // 물리
     this.world = new CANNON.World({ gravity: new CANNON.Vec3(0, -9.8, 0) });
     this.world.broadphase = new CANNON.SAPBroadphase(this.world);
@@ -97,7 +95,7 @@ export class Barricade {
     this.root.add(mesh);
     mesh.updateMatrixWorld(true);
     const box = new THREE.Box3().setFromObject(mesh);
-    const p = { id: extra.id || this.id(), type, mesh, box, alive: true, ...extra };
+    const p = { type, mesh, box, alive: true, ...extra, id: extra.id || this.id() };
     // 정적 물리 몸체 (부서진 조각이 그 위에 떨어지도록)
     const size = box.getSize(new THREE.Vector3()); const c = box.getCenter(new THREE.Vector3());
     p.body = new CANNON.Body({ mass: 0, shape: new CANNON.Box(new CANNON.Vec3(size.x / 2, size.y / 2, size.z / 2)), position: new CANNON.Vec3(c.x, c.y, c.z) });
@@ -123,11 +121,12 @@ export class Barricade {
   }
   // 세로 판자 벽 (판자 사이로 아주 얇은 틈)
   plankWall(x0, x1, r) {
-    const n = Math.max(1, Math.round((x1 - x0) / (PLANK_W + PLANK_GAP)));
-    const w = (x1 - x0) / n - PLANK_GAP;
+    // 틈 없이 붙인 판자 (살짝 겹치고 앞뒤로 엇갈려 틈이 안 보이게)
+    const n = Math.max(1, Math.round((x1 - x0) / PLANK_W));
+    const w = (x1 - x0) / n;
     for (let i = 0; i < n; i++) {
-      const h = 2.15 + r() * 0.22; const cx = x0 + (i + 0.5) * (w + PLANK_GAP);
-      this.plank(cx, w, 0.04 + r() * 0.04, h, r() < 0.3 ? this.mat.plankDark : this.mat.plank, (r() - 0.5) * 0.03);
+      const h = 2.2 + r() * 0.15; const cx = x0 + (i + 0.5) * w;
+      this.plank(cx, w + 0.012, 0, h, r() < 0.3 ? this.mat.plankDark : this.mat.plank, 0, undefined, (i % 2) * 0.008);
     }
     // 뒤쪽 가로대 (장식)
     for (const y of [0.45, 1.75]) {
@@ -135,14 +134,14 @@ export class Barricade {
       b.position.set((x0 + x1) / 2, y, -0.07); b.castShadow = true; this.root.add(b);
     }
   }
-  plank(cx, w, y0, y1, mat, tilt = 0, id) {
+  plank(cx, w, y0, y1, mat, tilt = 0, id, z = 0) {
     const h = y1 - y0;
     const geo = new THREE.BoxGeometry(w, h, PLANK_T);
     // 판자 텍스처가 길이에 맞게
     const uv = geo.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setY(i, uv.getY(i) * (h / 2.3) + y0 / 2.3);
     const m = new THREE.Mesh(geo, mat);
-    m.position.set(cx, y0 + h / 2, 0); m.rotation.z = tilt;
-    return this.addPiece('plank', m, { id, cx, w, y0, y1, pmat: mat });
+    m.position.set(cx, y0 + h / 2, z); m.rotation.z = tilt;
+    return this.addPiece('plank', m, { id, cx, w, y0, y1, z, pmat: mat });
   }
   // 문 모양 구멍: 위에 가로 판자, 50%는 낮은 포대자루로 막혀 있다
   door(x0, x1, r) {
@@ -251,29 +250,80 @@ export class Barricade {
     const p = this.pieces.get(id); if (!p || !p.alive) return;
     const P = new THREE.Vector3(...point); const D = new THREE.Vector3(...dir).normalize();
     switch (p.type) {
-      case 'plank': return this.breakPlank(p, P, D);
-      case 'bag': this.fx.sand(P, D); this.shatter(p, P, D, this.mat.bagFrag, 6, 2.5); this.removePiece(p); this.settle(); return 'sand';
-      case 'crate': this.fx.splinters(P, D, 26); this.shatter(p, P, D, this.mat.crateFrag, 8, 5); this.removePiece(p); this.settle(); return 'wood';
+      case 'plank': return this.breakPlanks(p, P, D);
+      case 'bag': this.fx.sand(P, D); this.burstBag(p, P, D); this.removePiece(p); this.settle(); return 'sand';
+      case 'crate': this.fx.splinters(P, D, 18); this.burstCrate(p, P, D); this.removePiece(p); this.settle(); return 'wood';
       case 'drum': return this.knockDrum(p, P, D);
       case 'post': this.fx.splinters(P, D, 8); return 'wood';
     }
   }
 
-  breakPlank(p, P, D) {
-    this.fx.splinters(P, D, 22);
-    const HALF = 0.3;
-    const a = Math.max(p.y0, P.y - HALF), b = Math.min(p.y1, P.y + HALF);
-    // 부서지는 가운데 부분: 조각내서 날려 보낸다
-    const mid = new THREE.Mesh(new THREE.BoxGeometry(p.w, b - a, PLANK_T), this.mat.splinter);
-    mid.position.set(p.cx, (a + b) / 2, 0);
-    this.removePiece(p);
-    this.shatterMesh(mid, P, D, this.mat.splinter, 4, 5, 7);
-    if (p.fixed) return 'wood';
-    // 남은 위·아래 토막 (못에 걸려 남는다)
-    let k = 0;
-    if (a - p.y0 > 0.16) this.plank(p.cx, p.w, p.y0, a, p.pmat, 0, p.id + 'a'), k++;
-    if (p.y1 - b > 0.16) this.plank(p.cx, p.w, b, p.y1, p.pmat, (Math.random() - 0.5) * 0.08, p.id + 'b'), k++;
+  // 맞은 점을 중심으로 둥근 구멍: 주변 판자까지 깨진다
+  breakPlanks(hit, P, D) {
+    this.fx.splinters(P, D, 26);
+    if (hit.fixed) { // 문 위 가로대는 통째로
+      this.chunks(hit.cx, hit.w, hit.y0, hit.y1, hit.z || 0, P, D, 3);
+      this.removePiece(hit); return 'wood';
+    }
+    const list = [...this.pieces.values()].filter((q) => q.alive && q.type === 'plank' && !q.fixed && Math.abs(q.box.min.x - P.x) < 1 + HOLE_R);
+    for (const q of list) {
+      const dx = Math.max(0, Math.abs(q.cx - P.x) - q.w / 2);
+      if (dx >= HOLE_R) continue;
+      const hh = Math.sqrt(HOLE_R * HOLE_R - dx * dx) * (q === hit ? 1 : 0.85);
+      const a = Math.max(q.y0, P.y - hh), b = Math.min(q.y1, P.y + hh);
+      if (b - a < 0.04) continue;
+      this.removePiece(q);
+      this.chunks(q.cx, q.w, a, b, q.z || 0, P, D, q === hit ? 6 : 3);
+      // 남은 위·아래 토막 (못에 걸려 남는다)
+      if (a - q.y0 > 0.14) this.plank(q.cx, q.w, q.y0, a, q.pmat, 0, q.id + 'a', q.z);
+      if (q.y1 - b > 0.14) this.plank(q.cx, q.w, b, q.y1, q.pmat, 0, q.id + 'b', q.z);
+    }
     return 'wood';
+  }
+
+  // 판자 조각: 가벼운 상자 모양 물리 조각
+  chunks(cx, w, y0, y1, z, P, D, n) {
+    const h = (y1 - y0) / n;
+    for (let i = 0; i < n; i++) {
+      const pos = new THREE.Vector3(cx + (Math.random() - 0.5) * 0.02, y0 + h * (i + 0.5), z);
+      this.debrisBox(pos, [w * (0.6 + Math.random() * 0.4), h * (0.7 + Math.random() * 0.5), PLANK_T], Math.random() < 0.5 ? this.mat.splinter : this.mat.splinterIn, P, D, 6);
+    }
+  }
+  burstCrate(p, P, D) {
+    const c = p.box.getCenter(new THREE.Vector3()); const s = p.w;
+    // 여섯 면이 판자로 흩어진다
+    const faces = [[0, 0, -1], [0, 0, 1], [-1, 0, 0], [1, 0, 0], [0, 1, 0], [0, -1, 0]];
+    for (const [x, y, z] of faces) {
+      const pos = c.clone().add(new THREE.Vector3(x, y, z).multiplyScalar(s / 2 - 0.03));
+      const size = [x ? 0.05 : s * 0.95, y ? 0.05 : s * 0.95, z ? 0.05 : s * 0.95];
+      if (Math.random() < 0.5) { // 반으로 쪼개진 면
+        const half = size.map((v) => (v > 0.1 ? v / 2 : v)); const k = size[0] > 0.1 ? 0 : 2;
+        const o = new THREE.Vector3(); o.setComponent(k, s / 4);
+        this.debrisBox(pos.clone().add(o), half, this.mat.crate, P, D, 5);
+        this.debrisBox(pos.clone().sub(o), half, this.mat.crate, P, D, 5);
+      } else this.debrisBox(pos, size, this.mat.crate, P, D, 5);
+    }
+  }
+  burstBag(p, P, D) {
+    const c = p.mesh.position;
+    for (const sx of [-1, 1]) this.debrisBox(new THREE.Vector3(c.x + sx * p.w / 4, c.y, c.z), [p.w / 2 - 0.02, p.h * 0.6, p.d * 0.9], this.mat.bagFrag, P, D, 2.5);
+  }
+
+  debrisBox(pos, size, mat, P, D, speed) {
+    const m = new THREE.Mesh(this.unitBox || (this.unitBox = new THREE.BoxGeometry(1, 1, 1)), mat);
+    m.scale.set(...size); m.position.copy(pos);
+    m.castShadow = size[0] * size[1] * size[2] > 0.002; m.receiveShadow = false;
+    const body = new CANNON.Body({ mass: Math.max(0.2, size[0] * size[1] * size[2] * 400), shape: new CANNON.Box(new CANNON.Vec3(size[0] / 2, size[1] / 2, size[2] / 2)), position: new CANNON.Vec3(pos.x, pos.y, pos.z) });
+    const away = pos.clone().sub(P); const dist = away.length(); away.normalize();
+    const v = speed * (0.4 + Math.random() * 0.8) / (1 + dist * 1.5);
+    body.velocity.set(D.x * v + away.x * v * 0.6, D.y * v + away.y * v * 0.5 + 1 + Math.random() * 1.5, D.z * v + away.z * v * 0.6);
+    body.angularVelocity.set((Math.random() - 0.5) * 14, (Math.random() - 0.5) * 14, (Math.random() - 0.5) * 14);
+    body.linearDamping = 0.05; body.angularDamping = 0.3; body.sleepSpeedLimit = 0.4; body.sleepTimeLimit = 0.4;
+    this.world.addBody(body); this.debrisRoot.add(m);
+    this.debris.push({ mesh: m, body, life: 90 + Math.random() * 10 }); // 부서진 조각은 오래 남는다
+    // 너무 많으면 오래된 것부터 정리
+    let n = 0; for (const d of this.debris) if (!d.drum) n++;
+    if (n > 70) { const i = this.debris.findIndex((d) => !d.drum); const d = this.debris[i]; this.debrisRoot.remove(d.mesh); this.world.removeBody(d.body); this.debris.splice(i, 1); }
   }
 
   knockDrum(p, P, D) {
@@ -281,82 +331,14 @@ export class Barricade {
     this.removePiece(p);
     // 움직이는 물리 드럼통 (가림막 역할은 끝)
     const g = p.mesh; this.debrisRoot.add(g);
-    const body = new CANNON.Body({ mass: 18, shape: new CANNON.Cylinder(0.3, 0.3, 0.9, 12), position: new CANNON.Vec3(g.position.x, g.position.y, g.position.z) });
+    const body = new CANNON.Body({ mass: 18, shape: new CANNON.Cylinder(0.3, 0.3, 0.9, 10), position: new CANNON.Vec3(g.position.x, g.position.y, g.position.z) });
     body.quaternion.set(g.quaternion.x, g.quaternion.y, g.quaternion.z, g.quaternion.w);
     body.applyImpulse(new CANNON.Vec3(D.x * 70, 25, D.z * 70), new CANNON.Vec3(P.x - g.position.x, P.y - g.position.y + 0.25, P.z - g.position.z));
+    body.sleepSpeedLimit = 0.3;
     this.world.addBody(body);
     this.debris.push({ mesh: g, body, life: 9999, drum: true });
     this.settle();
     return 'metal';
-  }
-
-  shatter(p, P, D, mat, radial, random) {
-    const src = new THREE.Mesh(new THREE.BoxGeometry(p.w, p.h, p.d * 0.9), mat);
-    src.position.copy(p.mesh.position); src.quaternion.copy(p.mesh.quaternion);
-    if (p.type === 'crate') src.position.y = p.box.min.y + p.h / 2;
-    this.shatterMesh(src, P, D, mat, radial, random, p.type === 'crate' ? 6 : 3.5);
-  }
-
-  // ConvexObjectBreaker로 쪼개 물리 조각으로 만든다
-  shatterMesh(mesh, P, D, mat, radial, random, speed) {
-    mesh.updateMatrixWorld(true);
-    this.breaker.prepareBreakableObject(mesh, 1, new THREE.Vector3(), new THREE.Vector3(), true);
-    let frags = [];
-    try { frags = this.breaker.subdivideByImpact(mesh, P, D.clone().negate(), radial, random); } catch { frags = [mesh]; }
-    if (!frags.length) frags = [mesh];
-    for (const f of frags) {
-      f.material = mat; f.castShadow = true; f.receiveShadow = true;
-      f.geometry.computeBoundingSphere();
-      const rad = f.geometry.boundingSphere.radius;
-      const shape = this.convexShape(f.geometry);
-      if (shape._off) f.geometry.translate(-shape._off.x, -shape._off.y, -shape._off.z), f.position.add(new THREE.Vector3(shape._off.x, shape._off.y, shape._off.z).applyQuaternion(f.quaternion));
-      const body = new CANNON.Body({ mass: Math.max(0.05, rad * 4), shape, position: new CANNON.Vec3(f.position.x, f.position.y, f.position.z) });
-      body.quaternion.set(f.quaternion.x, f.quaternion.y, f.quaternion.z, f.quaternion.w);
-      // 총알 방향으로 튀고, 맞은 점에서 멀수록 덜 튄다
-      const away = f.position.clone().sub(P); const dist = away.length(); away.normalize();
-      const s = speed * (0.4 + Math.random() * 0.8) / (1 + dist * 2);
-      body.velocity.set(D.x * s + away.x * s * 0.6, D.y * s + away.y * s * 0.6 + 1.5 + Math.random() * 2, D.z * s + away.z * s * 0.6);
-      body.angularVelocity.set((Math.random() - 0.5) * 20, (Math.random() - 0.5) * 20, (Math.random() - 0.5) * 20);
-      body.linearDamping = 0.05; body.angularDamping = 0.2; body.sleepSpeedLimit = 0.3;
-      this.world.addBody(body); this.debrisRoot.add(f);
-      this.debris.push({ mesh: f, body, life: 7 + Math.random() * 3 });
-    }
-    // 너무 많으면 오래된 것부터 정리
-    while (this.debris.filter((d) => !d.drum).length > 160) {
-      const i = this.debris.findIndex((d) => !d.drum); const d = this.debris[i];
-      this.debrisRoot.remove(d.mesh); this.world.removeBody(d.body); this.debris.splice(i, 1);
-    }
-  }
-
-  convexShape(geo) {
-    try {
-      const g = geo.clone(); g.deleteAttribute('normal'); g.deleteAttribute('uv');
-      const m = mergeVertices(g, 1e-4);
-      const pos = m.attributes.position; const idx = m.index;
-      if (pos.count > 40 || !idx) throw 0;
-      const verts = []; for (let i = 0; i < pos.count; i++) verts.push(new CANNON.Vec3(pos.getX(i), pos.getY(i), pos.getZ(i)));
-      const cen = new CANNON.Vec3(); for (const v of verts) cen.vadd(v, cen); cen.scale(1 / verts.length, cen);
-      const faces = [];
-      const e1 = new CANNON.Vec3(), e2 = new CANNON.Vec3(), n = new CANNON.Vec3(), fc = new CANNON.Vec3();
-      for (let i = 0; i < idx.count; i += 3) {
-        const f = [idx.getX(i), idx.getX(i + 1), idx.getX(i + 2)];
-        const [a, b, c] = f.map((k) => verts[k]);
-        b.vsub(a, e1); c.vsub(a, e2); e1.cross(e2, n);
-        if (n.lengthSquared() < 1e-12) continue; // 넓이 없는 삼각형
-        fc.set((a.x + b.x + c.x) / 3 - cen.x, (a.y + b.y + c.y) / 3 - cen.y, (a.z + b.z + c.z) / 3 - cen.z);
-        if (n.dot(fc) < 0) f.reverse(); // 바깥을 향하도록
-        faces.push(f);
-      }
-      // 원점이 무게중심이 되게 옮긴다
-      for (const v of verts) v.vsub(cen, v);
-      if (faces.length < 4) throw 0;
-      const shape = new CANNON.ConvexPolyhedron({ vertices: verts, faces });
-      shape._off = cen;
-      return shape;
-    } catch {
-      geo.computeBoundingBox(); const s = geo.boundingBox.getSize(new THREE.Vector3());
-      return new CANNON.Box(new CANNON.Vec3(Math.max(0.01, s.x / 2), Math.max(0.01, s.y / 2), Math.max(0.01, s.z / 2)));
-    }
   }
 
   update(dt) {
