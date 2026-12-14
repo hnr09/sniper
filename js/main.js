@@ -230,7 +230,9 @@ class Game {
     const m = { t: 'shot', o: EYE.toArray(), d: d.toArray(), res };
     this.bolt = RULES.BOLT; this.recoil = 0.035;
     this.applyShot(m, false);
-    if (this.host) this.match.shot(this.me, res); else this.send(m);
+    // 상대 화면에도 항상 보낸다 (방장이 저격수일 때 빠져 있어서 숨는 쪽 바리케이드가 안 부서지던 버그)
+    this.send(m);
+    if (this.host) this.match.shot(this.me, res);
     setTimeout(() => sfx.bolt(), 380);
   }
 
