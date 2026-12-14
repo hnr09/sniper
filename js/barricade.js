@@ -1,6 +1,6 @@
 // 일자 바리케이드: 판자벽 · 문 구멍 · 포대자루 · 끝의 상자 더미와 드럼통
 // - 배치는 시드로 만들어 양쪽 화면이 같다
-// - 총알에 맞은 조각은 부서진다: three.js ConvexObjectBreaker로 쪼개고 cannon-es 물리로 튄다
+// - 총알에 맞은 조각은 부서진다: 상자 모양 조각으로 나뉘어 cannon-es 물리로 튄다
 import * as THREE from 'three';
 import * as CANNON from 'cannon-es';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
