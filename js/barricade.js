@@ -252,17 +252,17 @@ export class Barricade {
     switch (p.type) {
       case 'plank': return this.breakPlanks(p, P, D);
       case 'bag': this.fx.sand(P, D); this.burstBag(p, P, D); this.removePiece(p); this.settle(); return 'sand';
-      case 'crate': this.fx.splinters(P, D, 18); this.burstCrate(p, P, D); this.removePiece(p); this.settle(); return 'wood';
+      case 'crate': this.fx.splinters(P, D, 8); this.burstCrate(p, P, D); this.removePiece(p); this.settle(); return 'wood';
       case 'drum': return this.knockDrum(p, P, D);
-      case 'post': this.fx.splinters(P, D, 8); return 'wood';
+      case 'post': this.fx.splinters(P, D, 5); return 'wood';
     }
   }
 
   // 맞은 점을 중심으로 둥근 구멍: 주변 판자까지 깨진다
   breakPlanks(hit, P, D) {
-    this.fx.splinters(P, D, 26);
+    this.fx.splinters(P, D, 10);
     if (hit.fixed) { // 문 위 가로대는 통째로
-      this.chunks(hit.cx, hit.w, hit.y0, hit.y1, hit.z || 0, P, D, 3);
+      this.chunks(hit.cx, hit.w, hit.y0, hit.y1, hit.z || 0, P, D, 1);
       this.removePiece(hit); return 'wood';
     }
     const list = [...this.pieces.values()].filter((q) => q.alive && q.type === 'plank' && !q.fixed && Math.abs(q.box.min.x - P.x) < 1 + HOLE_R);
@@ -273,7 +273,7 @@ export class Barricade {
       const a = Math.max(q.y0, P.y - hh), b = Math.min(q.y1, P.y + hh);
       if (b - a < 0.04) continue;
       this.removePiece(q);
-      this.chunks(q.cx, q.w, a, b, q.z || 0, P, D, q === hit ? 6 : 3);
+      if (q === hit) this.chunks(q.cx, q.w, a, b, q.z || 0, P, D, 2); // 주변 판자는 조각 없이 사라짐(가루만)
       // 남은 위·아래 토막 (못에 걸려 남는다)
       if (a - q.y0 > 0.14) this.plank(q.cx, q.w, q.y0, a, q.pmat, 0, q.id + 'a', q.z);
       if (q.y1 - b > 0.14) this.plank(q.cx, q.w, b, q.y1, q.pmat, 0, q.id + 'b', q.z);
@@ -291,22 +291,17 @@ export class Barricade {
   }
   burstCrate(p, P, D) {
     const c = p.box.getCenter(new THREE.Vector3()); const s = p.w;
-    // 여섯 면이 판자로 흩어진다
-    const faces = [[0, 0, -1], [0, 0, 1], [-1, 0, 0], [1, 0, 0], [0, 1, 0], [0, -1, 0]];
+    // 판자 몇 장으로 흩어진다 (파편 수를 줄임)
+    const faces = [[0, 0, 1], [0, 1, 0], [1, 0, 0]];
     for (const [x, y, z] of faces) {
       const pos = c.clone().add(new THREE.Vector3(x, y, z).multiplyScalar(s / 2 - 0.03));
       const size = [x ? 0.05 : s * 0.95, y ? 0.05 : s * 0.95, z ? 0.05 : s * 0.95];
-      if (Math.random() < 0.5) { // 반으로 쪼개진 면
-        const half = size.map((v) => (v > 0.1 ? v / 2 : v)); const k = size[0] > 0.1 ? 0 : 2;
-        const o = new THREE.Vector3(); o.setComponent(k, s / 4);
-        this.debrisBox(pos.clone().add(o), half, this.mat.crate, P, D, 5);
-        this.debrisBox(pos.clone().sub(o), half, this.mat.crate, P, D, 5);
-      } else this.debrisBox(pos, size, this.mat.crate, P, D, 5);
+      this.debrisBox(pos, size, this.mat.crate, P, D, 5);
     }
   }
   burstBag(p, P, D) {
     const c = p.mesh.position;
-    for (const sx of [-1, 1]) this.debrisBox(new THREE.Vector3(c.x + sx * p.w / 4, c.y, c.z), [p.w / 2 - 0.02, p.h * 0.6, p.d * 0.9], this.mat.bagFrag, P, D, 2.5);
+    this.debrisBox(new THREE.Vector3(c.x, c.y, c.z), [p.w * 0.8, p.h * 0.5, p.d * 0.9], this.mat.bagFrag, P, D, 2.5);
   }
 
   debrisBox(pos, size, mat, P, D, speed) {
@@ -323,7 +318,7 @@ export class Barricade {
     this.debris.push({ mesh: m, body, life: 90 + Math.random() * 10 }); // 부서진 조각은 오래 남는다
     // 너무 많으면 오래된 것부터 정리
     let n = 0; for (const d of this.debris) if (!d.drum) n++;
-    if (n > 70) { const i = this.debris.findIndex((d) => !d.drum); const d = this.debris[i]; this.debrisRoot.remove(d.mesh); this.world.removeBody(d.body); this.debris.splice(i, 1); }
+    if (n > 25) { const i = this.debris.findIndex((d) => !d.drum); const d = this.debris[i]; this.debrisRoot.remove(d.mesh); this.world.removeBody(d.body); this.debris.splice(i, 1); }
   }
 
   knockDrum(p, P, D) {

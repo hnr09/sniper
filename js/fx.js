@@ -17,7 +17,7 @@ export class FX {
   add(obj, o) { this.scene.add(obj); this.parts.push({ obj, ...o, age: 0 }); }
 
   chunk(mat, pos, vel, size, life = 2.2) {
-    const m = new THREE.Mesh(this.box, mat); m.position.copy(pos); m.scale.set(...size); m.castShadow = true;
+    const m = new THREE.Mesh(this.box, mat); m.position.copy(pos); m.scale.set(...size); m.castShadow = false;
     m.rotation.set(Math.random() * 6, Math.random() * 6, Math.random() * 6);
     this.add(m, { vel, life, grav: 9.8, spin: new THREE.Vector3((Math.random() - 0.5) * 25, (Math.random() - 0.5) * 25, (Math.random() - 0.5) * 25), floor: true });
   }
@@ -39,17 +39,17 @@ export class FX {
       const l = 0.04 + Math.random() * 0.16;
       this.chunk(Math.random() < 0.5 ? this.m.wood : this.m.woodL, P, v, [0.015 + Math.random() * 0.02, l, 0.012]);
     }
-    for (let i = 0; i < 4; i++) this.puff(P.clone().add(new THREE.Vector3((Math.random() - 0.5) * 0.3, (Math.random() - 0.5) * 0.3, 0)), 0xe8d3b0, 0.4, 1.1, D.clone().multiplyScalar(0.6 + Math.random()));
+    for (let i = 0; i < 2; i++) this.puff(P.clone().add(new THREE.Vector3((Math.random() - 0.5) * 0.3, (Math.random() - 0.5) * 0.3, 0)), 0xe8d3b0, 0.4, 1.1, D.clone().multiplyScalar(0.6 + Math.random()));
   }
   sand(P, D) {
-    for (let i = 0; i < 40; i++) {
+    for (let i = 0; i < 14; i++) {
       const v = D.clone().multiplyScalar(1 + Math.random() * 3).add(new THREE.Vector3((Math.random() - 0.5) * 4, Math.random() * 3.5, (Math.random() - 0.5) * 4));
       const s = 0.02 + Math.random() * 0.03; this.chunk(this.m.sand, P, v, [s, s, s], 1.6);
     }
-    for (let i = 0; i < 7; i++) this.puff(P.clone().add(new THREE.Vector3((Math.random() - 0.5) * 0.5, Math.random() * 0.3, (Math.random() - 0.5) * 0.4)), 0xf1dfb5, 0.6 + Math.random() * 0.4, 1.8, new THREE.Vector3((Math.random() - 0.5), 0.3, D.z * 0.6), 3);
+    for (let i = 0; i < 3; i++) this.puff(P.clone().add(new THREE.Vector3((Math.random() - 0.5) * 0.5, Math.random() * 0.3, (Math.random() - 0.5) * 0.4)), 0xf1dfb5, 0.6 + Math.random() * 0.4, 1.8, new THREE.Vector3((Math.random() - 0.5), 0.3, D.z * 0.6), 3);
   }
   sparks(P, D) {
-    for (let i = 0; i < 18; i++) {
+    for (let i = 0; i < 8; i++) {
       const v = D.clone().multiplyScalar(-2 - Math.random() * 3).add(new THREE.Vector3((Math.random() - 0.5) * 6, Math.random() * 5, (Math.random() - 0.5) * 6));
       this.glow(P, 0xffc060, 0.08 + Math.random() * 0.06, 0.35 + Math.random() * 0.3, v, 9.8);
     }
@@ -57,7 +57,7 @@ export class FX {
   }
   dust(P) { for (let i = 0; i < 5; i++) this.puff(P.clone().add(new THREE.Vector3((Math.random() - 0.5) * 0.8, 0, (Math.random() - 0.5) * 0.4)), 0xdcc9a0, 0.5, 1.2, new THREE.Vector3((Math.random() - 0.5) * 0.8, 0.4, 0)); }
   dirt(P) {
-    for (let i = 0; i < 14; i++) { const v = new THREE.Vector3((Math.random() - 0.5) * 3, 2 + Math.random() * 3, (Math.random() - 0.5) * 3); const s = 0.03 + Math.random() * 0.04; this.chunk(this.m.sand, P, v, [s, s, s], 1.2); }
+    for (let i = 0; i < 6; i++) { const v = new THREE.Vector3((Math.random() - 0.5) * 3, 2 + Math.random() * 3, (Math.random() - 0.5) * 3); const s = 0.03 + Math.random() * 0.04; this.chunk(this.m.sand, P, v, [s, s, s], 1.2); }
     for (let i = 0; i < 4; i++) this.puff(P, 0xcdb48a, 0.5, 1.3, new THREE.Vector3((Math.random() - 0.5), 0.8, (Math.random() - 0.5)));
   }
   // 맞음 표시: 만화풍 별 + 색종이
