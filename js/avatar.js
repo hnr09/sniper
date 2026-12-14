@@ -1,5 +1,5 @@
 // 캐릭터: Quaternius Universal Animation Library (CC0) 인체 모델과 모션
-// 대기 · 걷기 · 뛰기 · 웅크려 걷기 · 피격 · 사망 · 상호작용(회복) 모션을 쓴다
+// 대기 · 걷기 · 뛰기 · 웅크려 걷기 · 점프 · 피격 · 사망 모션을 쓴다
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';

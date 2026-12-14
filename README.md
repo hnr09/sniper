@@ -54,7 +54,7 @@ js/match.js             턴·체력·승패 진행 (방장 쪽에서만)
 js/barricade.js         일자 바리케이드 생성(시드), 파괴, 쌓인 물건 떨어짐, 물리 파편
 js/avatar.js            캐릭터 모델·모션, 모자, 저격총, 부위별 판정 캡슐
 js/world.js             하늘, 햇빛, 잔디, 감시탑, 나무, 빛의 가림막
-js/fx.js                나뭇조각·모래·불꽃·회복 파티클, 총구 화염, 탄도선
+js/fx.js                나뭇조각·모래·불꽃 파티클, 총구 화염, 탄도선
 js/bot.js               BOT 상대
 js/net.js               1:1 접속 (서버 WebSocket 또는 P2P)
 js/config.js            서버 주소 (SERVER_URL)

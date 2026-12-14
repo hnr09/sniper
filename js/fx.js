@@ -1,4 +1,4 @@
-// 파티클 효과: 나뭇조각, 모래, 불꽃, 먼지, 총구 화염, 탄도선, 회복 반짝임
+// 파티클 효과: 나뭇조각, 모래, 불꽃, 먼지, 총구 화염, 탄도선
 import * as THREE from 'three';
 import { dotTex, smokeTex } from './textures.js';
 
