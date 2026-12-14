@@ -149,10 +149,10 @@ export class Avatar {
       else if (this.landT > 0) { /* 착지 */ }
       else if (this.gestureT > 0) this.gestureT -= dt;
       else if (this.mode === 'sniper') this.play('Crouch_Idle_Loop', 0.3, 0.6);
-      else if (crouch) this.play(s > 0.25 ? 'Crouch_Fwd_Loop' : 'Crouch_Idle_Loop', 0.22, Math.max(0.7, s / 1.1));
+      else if (crouch) this.play(s > 0.25 ? 'Crouch_Fwd_Loop' : 'Crouch_Idle_Loop', 0.22, Math.max(0.6, s / 1.0));
       else if (s < 0.3) this.play('Idle_Loop', 0.3);
-      else if (s < 3) this.play('Walk_Loop', 0.25, Math.max(0.6, s / 1.7));
-      else this.play('Jog_Fwd_Loop', 0.25, s / 4.0);
+      else if (s < 2.2) this.play('Walk_Loop', 0.25, Math.max(0.6, s / 1.5));
+      else this.play('Jog_Fwd_Loop', 0.25, Math.max(0.7, s / 3.6));
     }
     this.mixer.update(dt);
     if (this.mode === 'sniper' && this.rifle && !this.dead) this.poseRifle();

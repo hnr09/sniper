@@ -14,6 +14,8 @@ export const RULES = {
   BOLT: 1.35,          // 볼트액션 재장전
   PLANK_PEN: 0.6,      // 판자를 뚫고 맞으면 데미지 배율
   BAG_PEN: 0.45,       // 포대자루를 뚫고 맞으면 데미지 배율
+  CRATE_PEN: 0.5,      // 상자를 뚫고 맞으면 데미지 배율
+  SPEED: { crouch: 0.9, walk: 1.4, run: 2.9 }, // 숨는 사람 이동 속도 (m/s)
   JUMP: 4.6,           // 점프 속도 (m/s)
   GRAVITY: 13,
 };

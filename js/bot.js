@@ -63,7 +63,7 @@ export class Bot {
     const run = Math.abs(dx) > 2.5 && (s.phase === 'hide' || Math.random() < 0.02 || this.running);
     this.running = run;
     const exposed = this.coverAt(this.x) < 1.1;
-    const v = Math.abs(dx) < 0.05 ? 0 : (run || exposed ? 4.2 : this.target.crouch ? 1.3 : 2.0);
+    const v = Math.abs(dx) < 0.05 ? 0 : (run || exposed ? RULES.SPEED.run : this.target.crouch ? RULES.SPEED.crouch : RULES.SPEED.walk);
     const step = Math.sign(dx) * Math.min(Math.abs(dx), v * dt);
     this.x = clamp(this.x + step, -MAP.HIDE_X, MAP.HIDE_X);
     this.z += (-1.35 - this.z) * Math.min(1, dt * 2);

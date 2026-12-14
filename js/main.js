@@ -212,6 +212,7 @@ class Game {
       breaks.push({ id: h.piece.id, p: h.point.toArray().map((v) => +v.toFixed(3)) });
       if (h.piece.type === 'plank') { mult *= RULES.PLANK_PEN; continue; }
       if (h.piece.type === 'bag') { mult *= RULES.BAG_PEN; continue; } // 포대자루도 뚫린다
+      if (h.piece.type === 'crate') { mult *= RULES.CRATE_PEN; continue; } // 상자도 뚫린다
       end = h.point; stopped = true; break;
     }
     let hit = null;
@@ -337,7 +338,7 @@ class Game {
       if (!onGround || this.vy > 0) { this.vy -= RULES.GRAVITY * dt; this.hy = Math.max(0, this.hy + this.vy * dt); if (this.hy <= 0) { this.vy = 0; sfx.step(); } }
       const air = this.hy > 0;
       const len = Math.hypot(mx, mz);
-      const sp = this.crouch ? 1.3 : run ? 4.4 : 2.1;
+      const sp = this.crouch ? RULES.SPEED.crouch : run ? RULES.SPEED.run : RULES.SPEED.walk;
       let speed = 0;
       if (len > 0.05) {
         const k = Math.min(1, len);
