@@ -1,3 +1,8 @@
+// 게임 서버 주소 설정
+// 비워 두면: 서버 없이 P2P (방을 먼저 만든 사람의 브라우저끼리 직접 연결)
+// Render에 서버를 올렸다면 주소를 넣으세요. 예) 'wss://barricade-sniper.onrender.com'
+// 그러면 GitHub Pages 링크로 들어온 사람도 그 서버로 접속합니다.
+export const SERVER_URL = '';
 // 게임 규칙 수치
 export const RULES = {
   HP: 100,

@@ -5,8 +5,20 @@
 ## 플레이
 
 - **BOT과 대결**: 혼자서 바로 할 수 있습니다 (난이도 보통/어려움).
-- **친구와 대결**: 같은 방 코드를 입력하거나 대기실의 초대 링크를 보내면 됩니다. 방을 먼저 만든 사람의 브라우저가 방장이 됩니다 (WebRTC P2P, PeerJS). 서버가 필요 없어서 GitHub Pages에 그대로 올리면 됩니다.
-- 로컬 실행: 저장소 폴더에서 `python3 -m http.server` 후 `http://localhost:8000`
+- **친구와 대결**: 같은 방 코드를 입력하거나 대기실의 초대 링크를 보내면 됩니다. 방을 먼저 만든 사람이 방장이 됩니다.
+
+### 접속 방식 두 가지
+
+**1) GitHub Pages (서버 없음, P2P)** — Settings → Pages → Branch `main` / `(root)`. 브라우저끼리 직접 연결(PeerJS)하므로 회사·학교 망이나 일부 모바일 데이터에서는 연결이 막힐 수 있습니다.
+
+**2) Render 서버 (더 안정적)** — 서버가 두 사람 사이에서 메시지를 전달합니다.
+- Render에서 **New → Blueprint → 이 저장소**를 고르면 `render.yaml`대로 바로 올라갑니다.
+- 올라간 주소(예: `https://barricade-sniper.onrender.com`)로 접속하면 자동으로 서버를 씁니다.
+- `js/config.js`의 `SERVER_URL`에 `wss://…onrender.com` 주소를 넣으면 **GitHub Pages 링크로 들어온 사람도 그 서버로 접속**합니다.
+- 무료 요금제는 15분간 접속이 없으면 잠들고, 처음 접속할 때 깨어나는 데 30초쯤 걸립니다 (화면에 "서버 깨우는 중"이 보임). 서버에 닿지 못하면 P2P로 접속합니다.
+- 주소 옵션: `?server=wss://…` 특정 서버로 / `?p2p=1` 강제로 P2P
+
+로컬 실행: `npm install && npm start` 후 `http://localhost:3000`
 
 ## 규칙
 
@@ -46,7 +58,9 @@ js/avatar.js            캐릭터 모델·모션, 모자, 저격총, 부위별 �
 js/world.js             하늘, 햇빛, 잔디, 감시탑, 나무, 빛의 가림막
 js/fx.js                나뭇조각·모래·불꽃·회복 파티클, 총구 화염, 탄도선
 js/bot.js               BOT 상대
-js/net.js               1:1 P2P 접속
+js/net.js               1:1 접속 (서버 WebSocket 또는 P2P)
+js/config.js            서버 주소 (SERVER_URL)
+server.js               Render용 서버: 정적 파일 + 방 중계
 js/audio.js             합성 효과음
 ```
 
