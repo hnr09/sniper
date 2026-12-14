@@ -17,7 +17,7 @@ export class FX {
   add(obj, o) { this.scene.add(obj); this.parts.push({ obj, ...o, age: 0 }); }
 
   chunk(mat, pos, vel, size, life = 2.2) {
-    const m = new THREE.Mesh(this.box, mat); m.position.copy(pos); m.scale.set(...size); m.castShadow = false;
+    const m = new THREE.Mesh(this.box, mat); m.position.copy(pos.clone()); m.scale.set(...size); m.castShadow = false;
     m.rotation.set(Math.random() * 6, Math.random() * 6, Math.random() * 6);
     this.add(m, { vel, life, grav: 9.8, spin: new THREE.Vector3((Math.random() - 0.5) * 25, (Math.random() - 0.5) * 25, (Math.random() - 0.5) * 25), floor: true });
   }

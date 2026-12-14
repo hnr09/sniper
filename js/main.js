@@ -31,7 +31,8 @@ class Game {
     this.camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.05, 4000);
     this.env = buildWorld(this.scene, this.renderer);
     this.fx = new FX(this.scene);
-    this.barricade = new Barricade(this.scene, this.fx);
+    // 바리케이드는 사람마다 따로 (숨는 사람의 것을 보여 준다)
+    this.barricades = { A: new Barricade(this.scene, this.fx), B: new Barricade(this.scene, this.fx) }; this.built = {};
     this.curtain = makeCurtain(); this.scene.add(this.curtain); this.curtainA = 0;
     // 레이저
     this.beam = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 1, 6, 1, true).translate(0, 0.5, 0).rotateX(Math.PI / 2),
@@ -52,11 +53,11 @@ class Game {
     this.hx = 0; this.hz = MAP.HIDER_START[1]; this.hry = 0; this.crouch = false; this.healT = -1; this.stepT = 0;
     this.remote = { x: 0, z: MAP.HIDER_START[1], ry: 0, c: 0, s: 0, h: 0 };
     // 저격수 조작
-    this.yaw = 0; this.pitch = BASE_PITCH; this.zoom = 1; this.bolt = 0; this.breath = 3; this.holdBreath = false; this.recoil = 0;
+    this.yaw = 0; this.pitch = BASE_PITCH; this.zoom = 1; this.bolt = 0; this.recoil = 0;
     this.remoteAim = new THREE.Vector3(0, 0, -1); this.aimSmooth = new THREE.Vector3(0, 0, -1);
     this.keys = new Set(); this.sendT = 0; this.shake = 0; this.camX = 0;
     this.mode = 'title';
-    this.barricade.build(12345);
+    this.barricades.A.build(12345); this.barricades.B.setVisible(false);
     this.input();
     this.touch = new Touch(this);
     addEventListener('resize', () => { this.renderer.setSize(innerWidth, innerHeight); this.camera.aspect = innerWidth / innerHeight; this.camera.updateProjectionMatrix(); });
@@ -65,6 +66,7 @@ class Game {
   }
 
   // ===== 역할 =====
+  get barricade() { return this.barricades[this.hiderId() || 'A']; }
   get opp() { return this.me === 'A' ? 'B' : 'A'; }
   get myRole() { return this.state ? (this.state.sniper === this.me ? 'sniper' : 'hider') : 'none'; }
   sniperId() { return this.state?.sniper; }
@@ -79,10 +81,10 @@ class Game {
     this.names = { A: prefs.name || '나', B: 'BOT 깡총이' };
     this.avatars.B.setColor(SKIN_COLORS.find((c) => c !== prefs.color && c !== '#f4f4f4') ); this.avatars.B.setHat('bunny');
     this.bot = new Bot(this, 'B', level);
-    this.beginMatch(Number($('#rounds').value) || 3);
+    this.beginMatch();
   }
-  beginMatch(rounds) {
-    this.match = new Match((s) => this.broadcastState(s), { rounds, first: qs.get('first') || (Math.random() < 0.5 ? 'A' : 'B') });
+  beginMatch() {
+    this.match = new Match((s) => this.broadcastState(s), { first: qs.get('first') || (Math.random() < 0.5 ? 'A' : 'B') });
     this.state = null;
     this.match.start();
   }
@@ -107,7 +109,12 @@ class Game {
     this.mode = 'play';
     $('#title').classList.add('hidden'); $('#lobby').classList.add('hidden'); $('#over').classList.add('hidden'); $('#hud').classList.remove('hidden');
     // 바리케이드는 매치 처음에만 새로 짓고, 부서진 상태는 다음 턴에도 그대로
-    if (this.builtSeed !== s.seed || s.turn === 1) { this.barricade.build(s.seed); this.builtSeed = s.seed; }
+    // 내 바리케이드와 상대 바리케이드는 따로다. 숨는 사람의 것을 보여 주고, 처음 쓸 때만 짓는다
+    for (const id of ['A', 'B']) {
+      const b = this.barricades[id];
+      if (this.built[id] !== s.seeds[id]) { b.build(s.seeds[id]); this.built[id] = s.seeds[id]; }
+      b.setVisible(id === this.hiderId());
+    }
     const sn = this.avatars[s.sniper], hd = this.avatars[this.hiderId()];
     sn.revive(); hd.revive(); sn.group.visible = hd.group.visible = true;
     sn.setMode('sniper'); hd.setMode('hider');
@@ -115,7 +122,7 @@ class Game {
     hd.group.position.set(MAP.HIDER_START[0], 0, MAP.HIDER_START[1]); hd.group.rotation.y = 0;
     this.hx = MAP.HIDER_START[0]; this.hz = MAP.HIDER_START[1]; this.hry = 0; this.crouch = false; this.healT = -1;
     this.remote = { x: this.hx, z: this.hz, ry: 0, c: 0, s: 0, h: 0 };
-    this.yaw = 0; this.pitch = BASE_PITCH; this.zoom = 1; this.bolt = 0; this.breath = 3; this.recoil = 0;
+    this.yaw = 0; this.pitch = BASE_PITCH; this.zoom = 1; this.bolt = 0; this.recoil = 0;
     this.remoteAim.set(0, Math.sin(BASE_PITCH), -Math.cos(BASE_PITCH)); this.aimSmooth.copy(this.remoteAim);
     this.curtainA = 1; this.curtain.visible = true;
     this.camX = 0;
@@ -128,7 +135,7 @@ class Game {
     switch (s.phase) {
       case 'intro':
         sfx.swap();
-        this.banner(me === 'sniper' ? '🎯 당신이 저격수!' : '🛡️ 당신이 숨을 차례!', `${s.turn} / ${s.total} 턴 · 저격수 ${nm(s.sniper)}`, RULES.INTRO);
+        this.banner(me === 'sniper' ? '🎯 당신이 저격수!' : '🛡️ 당신이 숨을 차례!', `${s.turn}번째 턴 · 저격수 ${nm(s.sniper)} · ${nm(this.hiderId())}의 바리케이드`, RULES.INTRO);
         break;
       case 'hide':
         sfx.shimmer();
@@ -195,12 +202,7 @@ class Game {
 
   // ===== 사격 =====
   aimDir() {
-    // 숨 쉬는 흔들림 (숨 참으면 줄어듦)
-    const t = performance.now() / 1000;
-    const amp = (this.holdBreath && this.breath > 0 ? 0.15 : 1) * (0.0016 + 0.0009 * this.zoom);
-    const sy = Math.sin(t * 0.9) * amp + Math.sin(t * 2.3 + 1) * amp * 0.4;
-    const sp = Math.sin(t * 1.3 + 2) * amp * 0.8 + Math.cos(t * 0.7) * amp * 0.5;
-    const yaw = this.yaw + sy, pitch = this.pitch + sp + this.recoil;
+    const yaw = this.yaw, pitch = this.pitch + this.recoil;
     return new THREE.Vector3(-Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch)).normalize();
   }
 
@@ -266,6 +268,8 @@ class Game {
       this.keys.add(e.code);
       if (this.mode !== 'play') return;
       if (e.code === 'KeyC') this.crouch = !this.crouch;
+      if (e.code === 'KeyI') { prefs.invX = !prefs.invX; savePrefs(); syncInvert(); this.popupScreen(`조준 좌우 ${prefs.invX ? '반전' : '기본'}`, 'miss'); }
+      if (e.code === 'KeyK') { prefs.invY = !prefs.invY; savePrefs(); syncInvert(); this.popupScreen(`조준 상하 ${prefs.invY ? '반전' : '기본'}`, 'miss'); }
       if (e.code === 'KeyH' || e.code === 'KeyQ') this.useKit();
       if (e.code === 'KeyZ' || e.code === 'KeyR') this.cycleZoom(1);
       if (e.code === 'Space' || e.code === 'KeyE') this.fire();
@@ -287,8 +291,9 @@ class Game {
   }
   look(dx, dy) {
     const k = 0.0022 * (ZOOMS[this.zoom] / 40);
-    this.yaw = clamp(this.yaw + dx * k, -0.4, 0.4);
-    this.pitch = clamp(this.pitch - dy * k, BASE_PITCH - 0.14, BASE_PITCH + 0.12);
+    // 마우스를 오른쪽으로 → 조준도 오른쪽 (I: 좌우 반전, K: 상하 반전)
+    this.yaw = clamp(this.yaw - dx * k * (prefs.invX ? -1 : 1), -0.4, 0.4);
+    this.pitch = clamp(this.pitch - dy * k * (prefs.invY ? -1 : 1), BASE_PITCH - 0.14, BASE_PITCH + 0.12);
   }
   cycleZoom(d, noWrap) {
     const n = this.zoom + d;
@@ -309,7 +314,7 @@ class Game {
     this.bot?.update(dt);
     if (this.mode === 'title' || this.mode === 'lobby') this.titleCam(dt);
     else if (s) { this.updateHider(dt); this.updateSniper(dt); this.updateLaser(dt); this.updateCamera(dt); this.updateTimer(); }
-    this.barricade.update(dt);
+    this.barricade.update(dt); // 지금 보이는 바리케이드만
     this.fx.update(dt);
     // 가림막
     const wantCurtain = s && ['intro', 'hide'].includes(s.phase) ? 1 : 0;
@@ -375,9 +380,6 @@ class Game {
     if (s.sniper === this.me) {
       if (this.touch.look) { this.look(this.touch.look.x, this.touch.look.y); this.touch.look = null; }
       this.bolt -= dt; this.recoil = damp(this.recoil, 0, 6, dt);
-      this.holdBreath = this.keys.has('ShiftLeft') || this.keys.has('ShiftRight') || this.touch.breath;
-      if (this.holdBreath && this.breath > 0) this.breath = Math.max(0, this.breath - dt);
-      else if (!this.holdBreath) this.breath = Math.min(3, this.breath + dt * 0.6);
       this.sendT -= dt;
       if (this.sendT <= 0) { this.sendT = 0.05; const d = this.aimDir(); this.send({ t: 'aim', d: [+d.x.toFixed(4), +d.y.toFixed(4), +d.z.toFixed(4)] }); }
     } else {
@@ -463,11 +465,11 @@ class Game {
       box.querySelector('.kit').classList.toggle('used', !s.kit[id]);
       box.querySelector('.role').textContent = s.sniper === id ? '🎯 저격' : '🛡️ 숨기';
     }
-    $('#turnInfo').textContent = `${s.turn} / ${s.total} 턴`;
+    $('#turnInfo').textContent = `${s.turn}번째 턴`;
     const ammo = $('#ammo'); ammo.innerHTML = '';
     for (let i = 0; i < RULES.SHOTS; i++) { const b = document.createElement('i'); if (i < s.shots) b.className = 'spent'; ammo.appendChild(b); }
     $('#help').innerHTML = this.myRole === 'sniper'
-      ? '<span><kbd>마우스</kbd> 조준</span><span><kbd>클릭</kbd> 발사</span><span><kbd>휠·우클릭</kbd> 배율</span><span><kbd>Shift</kbd> 숨 참기</span>'
+      ? '<span><kbd>마우스</kbd> 조준</span><span><kbd>클릭</kbd> 발사</span><span><kbd>휠·우클릭</kbd> 배율</span><span><kbd>I</kbd> 좌우 반전</span><span><kbd>K</kbd> 상하 반전</span>'
       : '<span><kbd>A D</kbd> 좌우</span><span><kbd>W S</kbd> 앞뒤</span><span><kbd>Shift</kbd> 달리기</span><span><kbd>C</kbd> 웅크리기</span><span><kbd>H</kbd> 회복(1회)</span>';
     this.touch.setRole(this.myRole);
   }
@@ -482,7 +484,6 @@ class Game {
     // 조준경 상태
     if (this.myRole === 'sniper') {
       $('#zoomTxt').textContent = ['2x', '5x', '10x'][this.zoom];
-      $('#breath').style.width = `${(this.breath / 3) * 100}%`;
       $('#scope').classList.toggle('reloading', this.bolt > 0);
       $('#lockHint').classList.toggle('hidden', !!document.pointerLockElement || this.touch.enabled);
     }
@@ -564,6 +565,10 @@ function skinUI() {
 skinUI();
 $('#name').value = prefs.name;
 $('#wheelDir').value = prefs.wheelInvert ? 'invert' : 'normal';
+function syncInvert() { $('#invX').checked = !!prefs.invX; $('#invY').checked = !!prefs.invY; }
+syncInvert();
+$('#invX').addEventListener('change', () => { prefs.invX = $('#invX').checked; savePrefs(); });
+$('#invY').addEventListener('change', () => { prefs.invY = $('#invY').checked; savePrefs(); });
 $('#wheelDir').addEventListener('change', () => { prefs.wheelInvert = $('#wheelDir').value === 'invert'; savePrefs(); });
 $('#name').addEventListener('input', () => { prefs.name = $('#name').value.trim().slice(0, 12); savePrefs(); });
 $('#room').value = (qs.get('room') || '').toUpperCase();
@@ -577,8 +582,8 @@ $('#onlineBtn').onclick = () => {
   game.online(code);
 };
 $('#copyLink').onclick = () => { navigator.clipboard?.writeText(location.href); $('#copyLink').textContent = '복사됨!'; setTimeout(() => { $('#copyLink').textContent = '🔗 초대 링크 복사'; }, 1500); };
-$('#lobbyGo').onclick = () => { game.beginMatch(Number($('#lobbyRounds').value) || 3); };
-$('#again').onclick = () => { game.beginMatch(game.match?.s.total / 2 || 3); };
+$('#lobbyGo').onclick = () => { game.beginMatch(); };
+$('#again').onclick = () => { game.beginMatch(); };
 $('#toTitle').onclick = () => location.href = location.pathname;
 loadAvatarAssets().then(() => document.body.classList.add('loaded'));
 

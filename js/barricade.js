@@ -304,22 +304,15 @@ export class Barricade {
     this.debrisBox(new THREE.Vector3(c.x, c.y, c.z), [p.w * 0.8, p.h * 0.5, p.d * 0.9], this.mat.bagFrag, P, D, 2.5);
   }
 
+  // 깨진 조각: 잠깐 튀었다가 사라진다 (바닥에 남기지 않음, 물리 계산 없음)
   debrisBox(pos, size, mat, P, D, speed) {
-    const m = new THREE.Mesh(this.unitBox || (this.unitBox = new THREE.BoxGeometry(1, 1, 1)), mat);
-    m.scale.set(...size); m.position.copy(pos);
-    m.castShadow = size[0] * size[1] * size[2] > 0.002; m.receiveShadow = false;
-    const body = new CANNON.Body({ mass: Math.max(0.2, size[0] * size[1] * size[2] * 400), shape: new CANNON.Box(new CANNON.Vec3(size[0] / 2, size[1] / 2, size[2] / 2)), position: new CANNON.Vec3(pos.x, pos.y, pos.z) });
     const away = pos.clone().sub(P); const dist = away.length(); away.normalize();
     const v = speed * (0.4 + Math.random() * 0.8) / (1 + dist * 1.5);
-    body.velocity.set(D.x * v + away.x * v * 0.6, D.y * v + away.y * v * 0.5 + 1 + Math.random() * 1.5, D.z * v + away.z * v * 0.6);
-    body.angularVelocity.set((Math.random() - 0.5) * 14, (Math.random() - 0.5) * 14, (Math.random() - 0.5) * 14);
-    body.linearDamping = 0.05; body.angularDamping = 0.3; body.sleepSpeedLimit = 0.4; body.sleepTimeLimit = 0.4;
-    this.world.addBody(body); this.debrisRoot.add(m);
-    this.debris.push({ mesh: m, body, life: 90 + Math.random() * 10 }); // 부서진 조각은 오래 남는다
-    // 너무 많으면 오래된 것부터 정리
-    let n = 0; for (const d of this.debris) if (!d.drum) n++;
-    if (n > 25) { const i = this.debris.findIndex((d) => !d.drum); const d = this.debris[i]; this.debrisRoot.remove(d.mesh); this.world.removeBody(d.body); this.debris.splice(i, 1); }
+    const vel = new THREE.Vector3(D.x * v + away.x * v * 0.6, D.y * v + away.y * v * 0.5 + 1 + Math.random() * 1.5, D.z * v + away.z * v * 0.6);
+    this.fx.chunk(mat, pos, vel, size, 1.3 + Math.random() * 0.4);
   }
+
+  setVisible(v) { this.root.visible = v; this.debrisRoot.visible = v; this.active = v; }
 
   knockDrum(p, P, D) {
     this.fx.sparks(P, D);

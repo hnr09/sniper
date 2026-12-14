@@ -146,3 +146,6 @@ body.loaded #loading { display: none; }
   #timer { font-size: 30px; min-height: 34px; }
   .pbar .role { display: none; }
 }
+
+.row.checks label { font-size: 14px; display: flex; align-items: center; gap: 6px; }
+.row.checks input { width: auto; margin: 0; }

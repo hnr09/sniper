@@ -2,7 +2,7 @@
 const $ = (s) => document.querySelector(s);
 export class Touch {
   constructor(game) {
-    this.g = game; this.move = null; this.run = false; this.look = null; this.breath = false;
+    this.g = game; this.move = null; this.run = false; this.look = null;
     this.enabled = matchMedia('(pointer: coarse)').matches || new URLSearchParams(location.search).has('touch');
     const root = $('#touch');
     if (!this.enabled) { root.remove(); return; }
@@ -26,7 +26,6 @@ export class Touch {
     btn('#tHeal', () => this.g.useKit());
     btn('#tFire', () => this.g.fire());
     btn('#tZoom', () => this.g.cycleZoom(1));
-    btn('#tBreath', () => { this.breath = true; }, () => { this.breath = false; });
   }
   jmove(t, c, knob) {
     let dx = t.clientX - c.x, dy = t.clientY - c.y; const d = Math.hypot(dx, dy);
