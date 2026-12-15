@@ -4,7 +4,8 @@
 import * as THREE from 'three';
 import * as CANNON from 'cannon-es';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { woodTex, crateTex, burlapTex } from './textures.js';
+import { woodTex, crateTex, burlapTex, hazardTex } from './textures.js';
+import { RULES } from './config.js';
 import { mulberry32 } from './util.js';
 
 const PLANK_W = 0.27, PLANK_T = 0.06;
@@ -41,6 +42,8 @@ export class Barricade {
       crateFrag: new THREE.MeshStandardMaterial({ color: 0xd39a5a, roughness: 0.85 }),
       drums: DRUM_COLORS.map((c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.35, metalness: 0.35 })),
       drumRim: new THREE.MeshStandardMaterial({ color: 0xdfe3e8, roughness: 0.3, metalness: 0.8 }),
+      bomb: new THREE.MeshStandardMaterial({ color: 0xc81e1e, roughness: 0.4, metalness: 0.3, emissive: 0x3a0000 }),
+      hazard: new THREE.MeshStandardMaterial({ map: hazardTex(), roughness: 0.5 }),
       nail: new THREE.MeshStandardMaterial({ color: 0x8a7a6a, roughness: 0.7 }),
     };
   }
@@ -87,6 +90,44 @@ export class Barricade {
     }
     this.post(10.7);
     this.settle(true);
+    // 드럼통 중 하나는 폭탄 (시드로 골라 양쪽 화면이 같다)
+    const drums = [...this.pieces.values()].filter((p) => p.type === 'drum');
+    if (drums.length) this.makeBomb(drums[Math.floor(r() * drums.length)]);
+  }
+  makeBomb(p) {
+    p.bomb = true; this.bomb = p;
+    const [body, ...rest] = p.mesh.children;
+    body.material = this.mat.bomb;
+    const band = rest[rest.length - 1]; band.material = this.mat.hazard; band.scale.y = 3.2;
+    p.mesh.rotation.y = Math.PI / 2; // 글자가 저격수 쪽을 보게
+  }
+  // 폭탄 폭발: 주변 바리케이드를 날린다 (양쪽 화면에서 똑같이 계산)
+  explode(p) {
+    const C = p.box.getCenter(new THREE.Vector3());
+    this.removePiece(p); this.bomb = null;
+    this.fx.explosion(C);
+    const R = RULES.BOMB_R; const v = new THREE.Vector3();
+    // 판자는 큰 구멍
+    const pl = [...this.pieces.values()].filter((q) => q.alive && q.type === 'plank' && q.box.distanceToPoint(C) < R);
+    for (const q of pl) {
+      if (q.fixed) { this.removePiece(q); continue; }
+      const dx = Math.max(0, Math.abs(q.cx - C.x) - q.w / 2); const hh = Math.sqrt(Math.max(0, R * R - dx * dx));
+      const a = Math.max(q.y0, C.y - hh), b = Math.min(q.y1, C.y + hh);
+      if (b - a < 0.04) continue;
+      this.removePiece(q);
+      if (a - q.y0 > 0.14) this.plank(q.cx, q.w, q.y0, a, q.pmat, 0, q.id + 'a', q.z);
+      if (q.y1 - b > 0.14) this.plank(q.cx, q.w, b, q.y1, q.pmat, 0, q.id + 'b', q.z);
+    }
+    let n = 0;
+    for (const q of [...this.pieces.values()]) {
+      if (!q.alive || q.type === 'plank' || q.type === 'post' || q.box.distanceToPoint(C) >= R) continue;
+      const c = q.box.getCenter(v.clone()); const D = c.clone().sub(C).setY(0.4).normalize();
+      if (q.type === 'drum') { this.knockDrum(q, C, D); continue; }
+      if (n++ < 6) this.debrisBox(c, q.type === 'crate' ? [q.w * 0.9, 0.05, q.w * 0.9] : [q.w * 0.7, q.h * 0.5, q.d * 0.8], q.type === 'crate' ? this.mat.crate : this.mat.bagFrag, C, D, 8);
+      this.removePiece(q);
+    }
+    this.settle();
+    return 'boom';
   }
 
   id() { return 'p' + (this.nid++); }
@@ -254,7 +295,7 @@ export class Barricade {
       case 'plank': return this.breakPlanks(p, P, D);
       case 'bag': return this.breakBags(p, P, D);
       case 'crate': this.fx.splinters(P, D, 8); this.burstCrate(p, P, D); this.removePiece(p); this.settle(); return 'wood';
-      case 'drum': return this.knockDrum(p, P, D);
+      case 'drum': return p.bomb ? this.explode(p) : this.knockDrum(p, P, D);
       case 'post': this.fx.splinters(P, D, 5); return 'wood';
     }
   }

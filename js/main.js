@@ -205,11 +205,12 @@ class Game {
     const hits = this.barricade.raycast(ray, 140);
     const hz = this.hiderAvatar(); const zone = hz ? rayZones(ray, hz.zones()) : null;
     const groundT = ray.direction.y < 0 ? -ray.origin.y / ray.direction.y : Infinity;
-    let mult = 1; const breaks = []; let end = null; let stopped = false;
+    let mult = 1; const breaks = []; let end = null; let stopped = false; let bomb = null;
     for (const h of hits) {
       if (zone && zone.t < h.t) break;
       if (h.t > groundT) break;
       breaks.push({ id: h.piece.id, p: h.point.toArray().map((v) => +v.toFixed(3)) });
+      if (h.piece.bomb) bomb = h.piece;
       if (h.piece.type === 'plank') { mult *= RULES.PLANK_PEN; continue; }
       if (h.piece.type === 'bag') { mult *= RULES.BAG_PEN; continue; } // 포대자루도 뚫린다
       if (h.piece.type === 'crate') { mult *= RULES.CRATE_PEN; continue; } // 상자도 뚫린다
@@ -219,7 +220,15 @@ class Game {
     let hit = null;
     if (!stopped && zone && zone.t < groundT) { hit = { part: zone.part, dmg: Math.round(DAMAGE[zone.part] * mult), p: zone.point.toArray(), pen: mult < 1 }; end = zone.point; }
     if (!end) end = groundT < 200 ? ray.at(groundT, new THREE.Vector3()) : ray.at(140, new THREE.Vector3());
-    return { breaks, hit, end: end.toArray(), ground: !stopped && !hit && groundT < 200 };
+    // 폭탄 드럼통: 가까이 있던 숨는 사람도 피해
+    let blast = null;
+    if (bomb && hz) {
+      const C = bomb.box.getCenter(new THREE.Vector3());
+      const T = hz.group.position.clone().add(new THREE.Vector3(0, 0.85, 0));
+      const d = T.distanceTo(C);
+      if (d < RULES.BLAST_R) blast = { dmg: Math.max(8, Math.round(RULES.BOMB_DMG * (1 - d / RULES.BLAST_R) ** 0.8)), p: T.toArray().map((v) => +v.toFixed(3)) };
+    }
+    return { breaks, hit, blast, end: end.toArray(), ground: !stopped && !hit && groundT < 200 };
   }
 
   fire() {
@@ -246,6 +255,13 @@ class Game {
     let snd = null;
     for (const b of res.breaks) snd = this.barricade.breakPiece(b.id, b.p, m.d) || snd;
     if (snd) sfx[snd]?.();
+    if (snd === 'boom') { this.shake = Math.max(this.shake, this.myRole === 'hider' ? 0.7 : 0.3); if (this.myRole === 'sniper') this.popupScreen('폭탄 명중! 💥', 'head'); }
+    if (res.blast) {
+      const P = new THREE.Vector3(...res.blast.p);
+      this.hiderAvatar()?.hit('torso');
+      this.popup(P.clone().add(new THREE.Vector3(0, 0.7, 0)), `폭발 -${res.blast.dmg}`, 'head');
+      if (this.myRole === 'hider') { this.flash(0.9); this.shake = 0.9; sfx.hurt(); } else this.hitmarker(true);
+    }
     if (res.ground) { this.fx.dirt(end); sfx.dirt(); }
     if (res.hit) {
       const hd = this.hiderAvatar(); const P = new THREE.Vector3(...res.hit.p);
@@ -257,7 +273,7 @@ class Game {
       if (this.myRole === 'hider') { this.flash(res.hit.part === 'head' ? 0.9 : 0.6); this.shake = 0.5; sfx.hurt(); }
       else this.hitmarker(res.hit.part === 'head');
     } else if (this.myRole === 'hider') { this.shake = Math.max(this.shake, 0.18); }
-    else if (this.myRole === 'sniper') this.popupScreen('빗나감', 'miss');
+    else if (this.myRole === 'sniper' && !res.blast && snd !== 'boom') this.popupScreen('빗나감', 'miss');
   }
 
   // ===== 입력 =====

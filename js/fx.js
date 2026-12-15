@@ -82,6 +82,25 @@ export class FX {
     for (let i = 0; i < 5; i++) this.puff(P.clone().addScaledVector(D, 0.3 + i * 0.25), 0xf4f0e8, 0.4 + i * 0.12, 1.6, D.clone().multiplyScalar(0.8).add(new THREE.Vector3(0, 0.3, 0)), 2.2, 0.55);
     const light = new THREE.PointLight(0xffc070, 40, 12); light.position.copy(P); this.add(light, { life: 0.07 });
   }
+  // 폭탄 폭발: 섬광 + 불덩이 + 연기 + 불꽃
+  explosion(P) {
+    this.glow(P, 0xfff4c0, 7, 0.18);
+    this.glow(P, 0xffa030, 4.5, 0.35);
+    for (let i = 0; i < 14; i++) {
+      const v = new THREE.Vector3((Math.random() - 0.5) * 5, 1 + Math.random() * 4, (Math.random() - 0.5) * 5);
+      this.puff(P.clone().addScaledVector(v, 0.08), i % 2 ? 0xff8a2a : 0xffc04a, 0.9 + Math.random() * 0.6, 0.45 + Math.random() * 0.25, v, 3, 0.95);
+    }
+    for (let i = 0; i < 10; i++) {
+      const v = new THREE.Vector3((Math.random() - 0.5) * 2.5, 1.5 + Math.random() * 2, (Math.random() - 0.5) * 2.5);
+      this.puff(P.clone().add(new THREE.Vector3(0, 0.3, 0)), i % 2 ? 0x6b6560 : 0x8d8780, 1.2 + Math.random() * 0.8, 2.2 + Math.random(), v, 2.4, 0.75);
+    }
+    for (let i = 0; i < 26; i++) {
+      const v = new THREE.Vector3((Math.random() - 0.5) * 14, 2 + Math.random() * 9, (Math.random() - 0.5) * 14);
+      this.glow(P, 0xffc060, 0.1 + Math.random() * 0.1, 0.6 + Math.random() * 0.6, v, 9.8);
+    }
+    for (let i = 0; i < 6; i++) { const s = 0.05 + Math.random() * 0.08; this.chunk(this.m.sand, P, new THREE.Vector3((Math.random() - 0.5) * 8, 3 + Math.random() * 5, (Math.random() - 0.5) * 8), [s, s, s], 1.4); }
+    const light = new THREE.PointLight(0xffa040, 400, 30); light.position.copy(P).add(new THREE.Vector3(0, 0.6, 0)); this.add(light, { life: 0.3 });
+  }
   tracer(A, B) {
     const len = A.distanceTo(B);
     const geo = new THREE.CylinderGeometry(0.025, 0.025, len, 6, 1, true); geo.translate(0, len / 2, 0); geo.rotateX(Math.PI / 2);

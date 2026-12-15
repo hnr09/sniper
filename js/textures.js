@@ -83,3 +83,16 @@ export const smokeTex = () => once('smoke', () => canvasTex(64, 64, (g, w) => {
   const r = mulberry32(17);
   for (let i = 0; i < 14; i++) { const x = 16 + r() * 32, y = 16 + r() * 32, rad = 8 + r() * 14; const gr = g.createRadialGradient(x, y, 0, x, y, rad); gr.addColorStop(0, 'rgba(255,255,255,0.35)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, w, w); }
 }));
+
+// 폭탄 드럼통 띠: 노랑·검정 경고 줄무늬 + 글자
+export const hazardTex = () => once('hazard', () => canvasTex(512, 128, (g, w, h) => {
+  g.fillStyle = '#ffd21f'; g.fillRect(0, 0, w, h);
+  g.fillStyle = '#1d1d1d';
+  for (let x = -h; x < w + h; x += 48) { for (const y0 of [0, h - 22]) { g.beginPath(); g.moveTo(x, y0); g.lineTo(x + 24, y0); g.lineTo(x + 46, y0 + 22); g.lineTo(x + 22, y0 + 22); g.fill(); } }
+  g.font = 'bold 54px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  for (const cx of [w * 0.25, w * 0.75]) {
+    g.beginPath(); g.moveTo(cx - 118, h / 2 + 22); g.lineTo(cx - 96, h / 2 - 22); g.lineTo(cx - 74, h / 2 + 22); g.closePath(); g.fill();
+    g.fillStyle = '#ffd21f'; g.font = 'bold 30px sans-serif'; g.fillText('!', cx - 96, h / 2 + 6);
+    g.fillStyle = '#1d1d1d'; g.font = 'bold 50px sans-serif'; g.fillText('폭발물', cx + 20, h / 2 + 2);
+  }
+}));

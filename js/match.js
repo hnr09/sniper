@@ -44,7 +44,8 @@ export class Match {
     const s = this.s;
     if (by !== s.sniper || s.phase !== 'shoot' || s.shots >= RULES.SHOTS) return false;
     s.shots++;
-    if (res.hit) s.hp[this.hider] = Math.max(0, s.hp[this.hider] - res.hit.dmg);
+    const dmg = (res.hit?.dmg || 0) + (res.blast?.dmg || 0);
+    if (dmg) s.hp[this.hider] = Math.max(0, s.hp[this.hider] - dmg);
     if (s.hp[this.hider] <= 0) { this.set('dead', 3.2); return true; }
     if (s.shots >= RULES.SHOTS) this.set('after', RULES.AFTER);
     else this.push();

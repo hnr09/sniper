@@ -40,6 +40,12 @@ export const sfx = {
   wood() { noise(0.25, { freq: 900, q: 1.2, gain: 0.7 }); noise(0.12, { freq: 3500, q: 2, gain: 0.35, delay: 0.02 }); tone(180, 0.15, { type: 'triangle', gain: 0.2, slide: -80 }); },
   sand() { noise(0.45, { freq: 500, q: 0.6, gain: 0.55, type: 'lowpass' }); noise(0.6, { freq: 5000, q: 0.5, gain: 0.08, delay: 0.05 }); },
   metal() { tone(620, 0.6, { type: 'triangle', gain: 0.22, slide: -40 }); tone(1340, 0.4, { gain: 0.12 }); noise(0.1, { freq: 4000, q: 3, gain: 0.3 }); },
+  boom() {
+    noise(1.6, { freq: 220, q: 0.4, gain: 1, type: 'lowpass', attack: 0.004 });
+    tone(70, 0.9, { type: 'sine', gain: 0.7, slide: -40 });
+    noise(0.35, { freq: 2200, q: 0.5, gain: 0.5 });
+    noise(1.4, { freq: 600, q: 0.3, gain: 0.25, type: 'lowpass', delay: 0.15, attack: 0.1 });
+  },
   dirt() { noise(0.2, { freq: 600, q: 0.8, gain: 0.35, type: 'lowpass' }); },
   hit(head) {
     tone(head ? 1500 : 1000, 0.08, { type: 'square', gain: 0.18 });
