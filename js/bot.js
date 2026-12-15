@@ -99,11 +99,24 @@ export class Bot {
       }
     }
     this.dwell -= dt;
-    if (seen) {
+    // 숨는 사람이 폭탄 드럼통 근처에 있으면 폭탄을 노린다
+    const bomb = this.g.barricade.bomb;
+    if (bomb && hider && s.phase === 'shoot' && this.plan !== 'bomb' && this.bombCool <= 0) {
+      const C = bomb.box.getCenter(new THREE.Vector3());
+      const d = Math.hypot(hider.group.position.x - C.x, hider.group.position.z - C.z);
+      this.bombCool = 0.5; // 0.5초마다 판단
+      if (d < RULES.BLAST_R * 0.8 && Math.random() < (this.level === 'hard' ? 0.9 : 0.6)) {
+        this.plan = 'bomb'; this.aimGoal.copy(C); this.dwell = rand(0.35, 0.8) * (this.level === 'hard' ? 0.7 : 1);
+      }
+    }
+    this.bombCool = (this.bombCool || 0) - dt;
+    if (this.plan === 'bomb' && !bomb) this.plan = null;
+    if (this.plan === 'bomb') { /* 폭탄 조준 유지 */ }
+    else if (seen) {
       if (this.plan !== 'seen') { this.plan = 'seen'; this.dwell = rand(0.4, 0.8) * (this.level === 'hard' ? 0.7 : 1); }
       this.aimGoal.copy(seen);
     } else if (this.plan === 'seen') { this.plan = 'fire'; this.dwell = Math.max(this.dwell, rand(0.2, 0.5)); }
-    if (this.plan !== 'seen' && this.plan !== 'fire' && this.dwell <= 0) {
+    if (this.plan !== 'seen' && this.plan !== 'fire' && this.plan !== 'bomb' && this.dwell <= 0) {
       if (s.phase === 'shoot' && this.bolt <= 0) {
         this.plan = 'fire';
         const hp = hider ? hider.group.position : new THREE.Vector3();
@@ -114,11 +127,11 @@ export class Bot {
       } else { this.plan = 'look'; this.aimGoal.set(rand(-12, 12), rand(0.6, 1.8), 0); this.dwell = rand(0.8, 2); }
     }
     // 레이저를 부드럽게 움직인다
-    const k = this.plan === 'seen' ? 7 : 3.2;
+    const k = this.plan === 'seen' || this.plan === 'bomb' ? 7 : 3.2;
     this.aim.lerp(this.aimGoal, Math.min(1, dt * k));
     const dir = this.aim.clone().sub(eye).normalize();
     this.send({ t: 'aim', d: [dir.x, dir.y, dir.z] });
-    if ((this.plan === 'fire' || this.plan === 'seen') && this.dwell <= 0 && s.phase === 'shoot' && this.bolt <= 0 && this.aim.distanceTo(this.aimGoal) < 0.15) {
+    if ((this.plan === 'fire' || this.plan === 'seen' || this.plan === 'bomb') && this.dwell <= 0 && s.phase === 'shoot' && this.bolt <= 0 && this.aim.distanceTo(this.aimGoal) < 0.15) {
       const spread = this.plan === 'seen' ? 0.004 : 0.002;
       dir.x += rand(-spread, spread); dir.y += rand(-spread, spread); dir.normalize();
       const res = this.g.resolveShot(eye, dir);
